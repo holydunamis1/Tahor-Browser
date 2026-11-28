@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tahorbrowser/core/blocklist/blocklist_service.dart';
 import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/widgets/browser/shield_button.dart';
 import 'package:tahorbrowser/widgets/core/icon_chip.dart';
@@ -99,7 +100,10 @@ void main() {
 
   group('the Ad blocking screen', () {
     appTest('shows the list that is in use', (WidgetTester tester) async {
-      await TestApp.pump(tester);
+      final TestApp app = await TestApp.pump(tester);
+      // First the data, so a failure says which half is wrong.
+      expect(app.deps.blocklist.value.lastError, isNull);
+      expect(app.deps.blocklist.value.source, BlocklistSource.bundled);
       await openAdBlockingScreen(tester);
       expect(find.text('FILTER LIST'), findsOneWidget);
       expect(find.text('Built into the app'), findsOneWidget);
@@ -144,6 +148,9 @@ void main() {
       expect(find.text('The list was updated'), findsOneWidget);
       expect(app.deps.blocklist.value.version, 2);
       expect(find.text('Downloaded update'), findsOneWidget);
+      // The date of the check replaces "Not checked yet" (formatting it needs
+      // intl's date data, which is loaded at start-up).
+      expect(find.text('Not checked yet'), findsNothing);
     });
 
     appTest('Update now says plainly when it could not', (
@@ -169,6 +176,8 @@ void main() {
       expect(find.text('a.com'), findsOneWidget);
       await tester.tap(chip('Turn ad blocking back on for a.com'));
       await tester.pumpAndSettle();
+      // First the data, so a failure says which half is wrong.
+      expect(app.deps.siteSettings.adblockExceptions, isEmpty);
       expect(find.text('a.com'), findsNothing);
       expect(find.textContaining('No sites'), findsOneWidget);
       expect(app.deps.siteSettings.adblockExceptions, isEmpty);
