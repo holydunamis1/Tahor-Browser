@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import '../core/app_scope.dart';
 import '../core/blocklist/blocklist_service.dart';
@@ -37,6 +38,9 @@ Future<AppDependencies> bootstrap({
   PlatformServices? platform,
   Future<Uint8List> Function(String assetPath)? loadAssetBytes,
 }) async {
+  // Dates are formatted with intl; the basic localization layer does not load
+  // its date data, so it is loaded here, once.
+  await initializeDateFormatting();
   final Future<Uint8List> Function(String) assets =
       loadAssetBytes ??
       (String path) async => (await rootBundle.load(path)).buffer.asUint8List();

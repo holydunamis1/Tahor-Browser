@@ -147,8 +147,13 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     );
   }
 
+  Future<void>? _initialization;
+
   /// Loads the saved list when it is still valid, otherwise the bundled list.
-  Future<void> initialize() async {
+  /// Calling it again returns the same work, so a refresh can wait for it.
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     if (await _loadSaved()) {
       return;
     }
@@ -251,6 +256,8 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
   /// Checks the website for a newer list and switches to it when it passes
   /// every check. [background] makes a failure silent in the interface.
   Future<RefreshOutcome> refresh({bool background = false}) async {
+    // A refresh that finished before the first load would be overwritten by it.
+    await initialize();
     try {
       final HttpResult manifestResponse = await http.get(
         Uri.parse(AppUrls.blocklistManifest),
