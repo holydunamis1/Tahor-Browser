@@ -174,6 +174,9 @@ void main() {
       await app.deps.siteSettings.setAdblock('a.com', enabled: false);
       await openAdBlockingScreen(tester);
       expect(find.text('a.com'), findsOneWidget);
+      // The row is below the visible part of the screen.
+      await tester.ensureVisible(chip('Turn ad blocking back on for a.com'));
+      await tester.pumpAndSettle();
       await tester.tap(chip('Turn ad blocking back on for a.com'));
       await tester.pumpAndSettle();
       // First the data, so a failure says which half is wrong.

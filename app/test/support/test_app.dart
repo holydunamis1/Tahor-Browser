@@ -60,6 +60,9 @@ class TestApp {
         ),
       ),
     ))!;
+    // Let the background blocklist load finish, as it would before anyone
+    // opens the Ad blocking screen.
+    await tester.runAsync(deps.blocklist.initialize);
     final TestApp app = TestApp._(
       deps,
       engine,
