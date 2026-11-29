@@ -16,7 +16,9 @@ void main() {
         SiteSetting.normalizeHost(' news.example.com '),
         'news.example.com',
       );
-      expect(SiteSetting.normalizeHost('www.'), '');
+      // A host that is just "www" stays: only a "www." prefix is removed.
+      expect(SiteSetting.normalizeHost('www.'), 'www');
+      expect(SiteSetting.normalizeHost('www'), 'www');
     });
 
     test('a site with no overrides is the default', () {
