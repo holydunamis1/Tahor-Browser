@@ -103,6 +103,23 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
   final String appVersion;
   final DateTime Function() _clock;
 
+  bool _disposed = false;
+
+  /// The background load or a refresh can finish after the app has been torn
+  /// down; its result is then simply dropped.
+  @override
+  set value(BlocklistStatus newValue) {
+    if (!_disposed) {
+      super.value = newValue;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   List<BlocklistRule> _rules = const <BlocklistRule>[];
   BlocklistManifest? _manifest;
 
@@ -130,8 +147,13 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     );
   }
 
+  Future<void>? _initialization;
+
   /// Loads the saved list when it is still valid, otherwise the bundled list.
-  Future<void> initialize() async {
+  /// Calling it again returns the same work, so a refresh can wait for it.
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     if (await _loadSaved()) {
       return;
     }
@@ -234,6 +256,8 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
   /// Checks the website for a newer list and switches to it when it passes
   /// every check. [background] makes a failure silent in the interface.
   Future<RefreshOutcome> refresh({bool background = false}) async {
+    // A refresh that finished before the first load would be overwritten by it.
+    await initialize();
     try {
       final HttpResult manifestResponse = await http.get(
         Uri.parse(AppUrls.blocklistManifest),
