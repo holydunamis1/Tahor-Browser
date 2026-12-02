@@ -423,9 +423,13 @@ void main() {
         for (final Map<String, Object?> e in out.entries) {
           expect(trigger(e)['unless-top-url'], <String>[
             'https://example.com/',
+            'https://example.com:',
             'https://www.example.com/',
+            'https://www.example.com:',
             'http://example.com/',
+            'http://example.com:',
             'http://www.example.com/',
+            'http://www.example.com:',
           ]);
         }
       });

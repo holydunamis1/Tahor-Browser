@@ -164,14 +164,25 @@ void main() {
       expect(second.lists.any((String l) => l.contains('*a.com')), isTrue);
     });
 
-    test('Android rules are compiled once per list version', () async {
-      final AndroidRuleSet first = await adblock.androidSet();
-      await sites.setAdblock('a.com', enabled: false);
-      expect(identical(await adblock.androidSet(), first), isTrue);
-      await publish();
-      await blocklist.refresh();
-      expect(identical(await adblock.androidSet(), first), isFalse);
-    });
+    test(
+      'Android rules are compiled once per list version and exception set',
+      () async {
+        final AndroidRuleSet first = await adblock.androidSet();
+        expect(identical(await adblock.androidSet(), first), isTrue);
+        await sites.setAdblock('a.com', enabled: false);
+        final AndroidRuleSet exempt = await adblock.androidSet();
+        expect(identical(exempt, first), isFalse);
+        expect(
+          (exempt.entries.first['trigger']!
+              as Map<String, Object?>)['unless-top-url'],
+          contains('https://a.com/'),
+        );
+        expect(identical(await adblock.androidSet(), exempt), isTrue);
+        await publish();
+        await blocklist.refresh();
+        expect(identical(await adblock.androidSet(), exempt), isFalse);
+      },
+    );
 
     test(
       'one iPhone list is compiled once per key and follows exceptions',
