@@ -266,4 +266,107 @@ void main() {
       await e.dispose('none');
     });
   });
+
+  group('content rules', () {
+    Map<String, Object?> rule({
+      List<String>? types,
+      List<String>? load,
+      List<String>? unlessTop,
+      String action = 'block',
+      String? selector,
+    }) => <String, Object?>{
+      'trigger': <String, Object?>{
+        'url-filter': r'.*a\.com.*',
+        'resource-type': ?types,
+        'load-type': ?load,
+        'unless-top-url': ?unlessTop,
+      },
+      'action': <String, Object?>{'type': action, 'selector': ?selector},
+    };
+
+    test('a rule becomes a plugin content blocker with its conditions', () {
+      final ContentBlocker? b = contentBlockerFor(
+        rule(
+          types: <String>['script', 'image'],
+          load: <String>['third-party'],
+          unlessTop: <String>['https://x.com/'],
+        ),
+      );
+      expect(b, isNotNull);
+      expect(b!.trigger.urlFilter, r'.*a\.com.*');
+      expect(b.trigger.resourceType, <ContentBlockerTriggerResourceType>[
+        ContentBlockerTriggerResourceType.SCRIPT,
+        ContentBlockerTriggerResourceType.IMAGE,
+      ]);
+      expect(b.trigger.loadType, <ContentBlockerTriggerLoadType>[
+        ContentBlockerTriggerLoadType.THIRD_PARTY,
+      ]);
+      expect(b.trigger.unlessTopUrl, <String>['https://x.com/']);
+      expect(b.action.type, ContentBlockerActionType.BLOCK);
+    });
+
+    test(
+      'a rule with no optional keys converts, unlike the plugin\'s own fromMap',
+      () {
+        final ContentBlocker? b = contentBlockerFor(rule());
+        expect(b, isNotNull);
+        expect(b!.trigger.resourceType, isEmpty);
+        expect(b.trigger.urlFilterIsCaseSensitive, isFalse);
+      },
+    );
+
+    test('an element-hiding rule keeps its selector', () {
+      final ContentBlocker? b = contentBlockerFor(
+        rule(action: 'css-display-none', selector: '.promo'),
+      );
+      expect(b!.action.type, ContentBlockerActionType.CSS_DISPLAY_NONE);
+      expect(b.action.selector, '.promo');
+    });
+
+    test(
+      'a rule with a type the plugin does not know is skipped, not widened',
+      () {
+        expect(contentBlockerFor(rule(types: <String>['popup'])), isNull);
+        expect(
+          contentBlockerFor(rule(types: <String>['script', 'popup'])),
+          isNull,
+        );
+      },
+    );
+
+    test('a rule with an unknown action is skipped', () {
+      expect(contentBlockerFor(rule(action: 'nonsense')), isNull);
+    });
+
+    test('Android views are built with the rules', () async {
+      final AndroidBrowserEngine e = AndroidBrowserEngine(
+        launcher: FakeLauncher(),
+      );
+      expect(e.appliesContentRules, isTrue);
+      await e.setContentRules(
+        ContentRules(<Map<String, Object?>>[
+          rule(),
+          rule(types: <String>['image']),
+        ]),
+      );
+      expect(e.settingsFor(config).contentBlockers, hasLength(2));
+    });
+
+    test('no rules leaves none on new views', () async {
+      final AndroidBrowserEngine e = AndroidBrowserEngine(
+        launcher: FakeLauncher(),
+      );
+      await e.setContentRules(ContentRules(<Map<String, Object?>>[rule()]));
+      await e.setContentRules(ContentRules.none);
+      expect(e.settingsFor(config).contentBlockers, anyOf(isNull, isEmpty));
+    });
+
+    test('iPhone keeps them off until WebKit has accepted the lists', () async {
+      expect(IosBrowserEngine.contentRulesProven, isFalse);
+      final IosBrowserEngine e = IosBrowserEngine(launcher: FakeLauncher());
+      expect(e.appliesContentRules, isFalse);
+      await e.setContentRules(ContentRules(<Map<String, Object?>>[rule()]));
+      expect(e.settingsFor(config).contentBlockers, anyOf(isNull, isEmpty));
+    });
+  });
 }

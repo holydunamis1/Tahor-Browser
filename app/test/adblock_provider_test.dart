@@ -173,6 +173,30 @@ void main() {
       expect(identical(await adblock.androidSet(), first), isFalse);
     });
 
+    test(
+      'one iPhone list is compiled once per key and follows exceptions',
+      () async {
+        final IosSingleList first = await adblock.iosSingle();
+        expect(identical(await adblock.iosSingle(), first), isTrue);
+        await sites.setAdblock('a.com', enabled: false);
+        final IosSingleList second = await adblock.iosSingle();
+        expect(identical(second, first), isFalse);
+        expect(second.entries.length, first.entries.length + 1);
+      },
+    );
+
+    test(
+      'compiling from the list text gives what compiling from rules does',
+      () async {
+        final AndroidRuleSet fromText = await adblock.androidSet();
+        expect(blocklist.canonicalText, isNotNull);
+        final AndroidRuleSet fromRules = ContentRuleCompiler.compileAndroid(
+          blocklist.rules,
+        );
+        expect(fromText.entries, fromRules.entries);
+      },
+    );
+
     test('compiling can be handed to another runner', () async {
       int ran = 0;
       final AdblockProvider custom = AdblockProvider(

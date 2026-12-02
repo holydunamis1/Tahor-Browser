@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/app/app_shell.dart';
@@ -5,6 +7,7 @@ import 'package:tahorbrowser/app/bootstrap.dart';
 import 'package:tahorbrowser/core/app_scope.dart';
 import 'package:tahorbrowser/core/error/global_error_handler.dart';
 import 'package:tahorbrowser/core/storage/storage_keys.dart';
+import 'package:tahorbrowser/core/utils/background.dart';
 import 'package:tahorbrowser/platform/platform_factory.dart';
 import 'package:tahorbrowser/platform/platform_info.dart';
 
@@ -43,10 +46,14 @@ class LiveApp {
   static Future<LiveApp> launch(
     WidgetTester tester, {
     required PlatformServices platform,
+    Future<Uint8List> Function(String assetPath)? loadAssetBytes,
+    BackgroundRunner backgroundRunner = runHere,
   }) async {
     final AppDependencies deps = await bootstrap(
       errorHandler: GlobalErrorHandler(),
       platform: platform,
+      loadAssetBytes: loadAssetBytes,
+      backgroundRunner: backgroundRunner,
     );
     await tester.pumpWidget(
       AppScope(dependencies: deps, child: const AppShell()),

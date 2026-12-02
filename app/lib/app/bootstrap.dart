@@ -19,6 +19,7 @@ import '../core/providers/settings_provider.dart';
 import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
 import '../core/providers/theme_provider.dart';
+import '../core/services/adblock_engine_binding.dart';
 import '../core/services/session_restore_service.dart';
 import '../core/services/settings_service.dart';
 import '../core/services/site_settings_service.dart';
@@ -28,6 +29,7 @@ import '../core/services/url_policy_service.dart';
 import '../core/storage/migrations.dart';
 import '../core/storage/persistence_guard.dart';
 import '../core/storage/webview_state_store.dart';
+import '../core/utils/background.dart';
 import '../platform/platform_factory.dart';
 import '../platform/platform_info.dart';
 
@@ -37,6 +39,7 @@ Future<AppDependencies> bootstrap({
   required GlobalErrorHandler errorHandler,
   PlatformServices? platform,
   Future<Uint8List> Function(String assetPath)? loadAssetBytes,
+  BackgroundRunner backgroundRunner = runHere,
 }) async {
   // Dates are formatted with intl; the basic localization layer does not load
   // its date data, so it is loaded here, once.
@@ -92,6 +95,7 @@ Future<AppDependencies> bootstrap({
     verifier: BlocklistVerifier(publicKey),
     loadAssetBytes: assets,
     appVersion: services.appInfo.version,
+    runner: backgroundRunner,
   );
   final FeatureFlagsProvider featureFlags = FeatureFlagsProvider(blocklist);
   final AdblockProvider adblock = AdblockProvider(
@@ -100,6 +104,15 @@ Future<AppDependencies> bootstrap({
     sites: siteSettings,
     flags: featureFlags,
     store: services.keyValueStore,
+    runner: backgroundRunner,
+  );
+  final PlatformInfo platformInfo = PlatformInfo.current();
+  // Listens to the settings for the life of the app; nothing needs to hold it.
+  AdblockEngineBinding(
+    engine: services.engine,
+    adblock: adblock,
+    tabs: tabs,
+    target: platformInfo.isIOS ? RuleTarget.ios : RuleTarget.android,
   );
   // The blocklist loads in the background so the first screen is not delayed;
   // the weekly check follows when the person has turned it on.

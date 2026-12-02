@@ -10,6 +10,7 @@ import '../error/error_taxonomy.dart';
 import '../models/blocklist_rule.dart';
 import '../storage/storage_keys.dart';
 import 'blocklist_verifier.dart';
+import '../utils/background.dart';
 import 'canonical_parser.dart';
 
 enum BlocklistSource { none, bundled, downloaded }
@@ -84,7 +85,9 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     required this.loadAssetBytes,
     required this.appVersion,
     DateTime Function()? clock,
+    BackgroundRunner? runner,
   }) : _clock = clock ?? DateTime.now,
+       _runner = runner ?? runHere,
        super(const BlocklistStatus());
 
   static const String bundledListAsset =
@@ -102,6 +105,7 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
   final Future<Uint8List> Function(String assetPath) loadAssetBytes;
   final String appVersion;
   final DateTime Function() _clock;
+  final BackgroundRunner _runner;
 
   bool _disposed = false;
 
@@ -121,7 +125,12 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
   }
 
   List<BlocklistRule> _rules = const <BlocklistRule>[];
+  String? _text;
   BlocklistManifest? _manifest;
+
+  /// The verified list the rules were read from. Compiling can start from this
+  /// text on another isolate, which copies far less than the parsed rules.
+  String? get canonicalText => _text;
 
   /// The rules in use.
   List<BlocklistRule> get rules => _rules;
@@ -137,8 +146,10 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     BlocklistSource source,
     int version, {
     BlocklistManifest? manifest,
+    String? text,
   }) {
     _rules = rules;
+    _text = text;
     _manifest = manifest;
     value = value.copyWith(
       version: version,
@@ -162,11 +173,10 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
 
   /// Parses [list] once it has passed every check against its signed manifest.
   /// Returns null when anything is wrong.
-  Future<({List<BlocklistRule> rules, BlocklistManifest manifest})?> _checked(
-    Uint8List list,
-    Uint8List manifestBytes,
-    Uint8List signature,
-  ) async {
+  Future<
+    ({List<BlocklistRule> rules, BlocklistManifest manifest, String text})?
+  >
+  _checked(Uint8List list, Uint8List manifestBytes, Uint8List signature) async {
     final VerificationResult checked = await verifier.verifyManifest(
       manifestJson: utf8.decode(manifestBytes),
       signature: base64Decode(utf8.decode(signature).trim()),
@@ -177,10 +187,13 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     if (manifest == null || !(await verifier.verifyList(manifest, list)).isOk) {
       return null;
     }
-    final ParseResult parsed = parseCanonical(utf8.decode(list));
-    return parsed.rules.isEmpty
+    final ({ParseResult parsed, String text}) read = await _decodeIn(
+      _runner,
+      list,
+    );
+    return read.parsed.rules.isEmpty
         ? null
-        : (rules: parsed.rules, manifest: manifest);
+        : (rules: read.parsed.rules, manifest: manifest, text: read.text);
   }
 
   Future<bool> _loadSaved() async {
@@ -209,6 +222,7 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
         BlocklistSource.downloaded,
         loaded.manifest.version,
         manifest: loaded.manifest,
+        text: loaded.text,
       );
       return true;
     } on Object {
@@ -242,6 +256,7 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
         BlocklistSource.bundled,
         loaded.manifest.version,
         manifest: loaded.manifest,
+        text: loaded.text,
       );
     } on Object {
       // A missing asset throws an Error, not an Exception, so both are caught:
@@ -313,18 +328,20 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
           BlocklistError.verificationFailed(detail: listCheck.failure!.name),
         );
       }
-      final ParseResult parsed = parseCanonical(
-        utf8.decode(listResponse.bytes),
+      final ({ParseResult parsed, String text}) read = await _decodeIn(
+        _runner,
+        listResponse.bytes,
       );
-      if (parsed.rules.isEmpty) {
+      if (read.parsed.rules.isEmpty) {
         return _fail(const BlocklistError.invalid(detail: 'no rules'));
       }
 
       _use(
-        parsed.rules,
+        read.parsed.rules,
         BlocklistSource.downloaded,
         manifest.version,
         manifest: manifest,
+        text: read.text,
       );
       value = value.copyWith(checkedAt: _clock(), lastError: null);
       await _save(
@@ -358,3 +375,13 @@ class BlocklistService extends ValueNotifier<BlocklistStatus> {
     }
   }
 }
+
+/// Decodes and parses a list on [runner]. A separate function so the job
+/// captures only the bytes, not the service.
+Future<({ParseResult parsed, String text})> _decodeIn(
+  BackgroundRunner runner,
+  Uint8List bytes,
+) => runner<({ParseResult parsed, String text})>(() {
+  final String text = utf8.decode(bytes);
+  return (parsed: parseCanonical(text), text: text);
+});

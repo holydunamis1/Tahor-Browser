@@ -8,6 +8,13 @@ import '../common/inappwebview_engine_base.dart';
 class IosBrowserEngine extends InAppWebViewEngineBase {
   IosBrowserEngine({required super.launcher, super.safeBrowsingEnabled});
 
+  /// Network rules stay off on iPhone until a WebKit compile test has passed
+  /// (D-109). Element hiding still works through the page script.
+  static const bool contentRulesProven = false;
+
+  @override
+  bool get applyContentRules => contentRulesProven;
+
   @override
   void configureSettings(InAppWebViewSettings settings, TabViewConfig config) {
     settings.allowsBackForwardNavigationGestures = true;

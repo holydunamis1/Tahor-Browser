@@ -84,6 +84,37 @@ void main() {
       expect(service.flags['cast'], isTrue);
     });
 
+    test('the verified text is kept for compiling elsewhere', () async {
+      expect(service.canonicalText, isNull);
+      await service.initialize();
+      expect(service.canonicalText, seedText);
+      await publish();
+      await service.refresh();
+      expect(service.canonicalText, newList);
+    });
+
+    test('parsing goes through the runner it was given', () async {
+      int ran = 0;
+      final BlocklistService custom = BlocklistService(
+        http: http,
+        files: files,
+        verifier: BlocklistVerifier(signer.publicKey),
+        loadAssetBytes: (String path) async => assets[path]!,
+        appVersion: '0.1.0',
+        runner: <R>(R Function() job) async {
+          ran++;
+          return job();
+        },
+      );
+      await custom.initialize();
+      expect(ran, 1);
+      expect(custom.rules.length, 2);
+      await publish();
+      await custom.refresh();
+      expect(ran, 2);
+      expect(custom.rules.length, 3);
+    });
+
     test('a missing bundled list leaves no blocklist and says why', () async {
       assets.remove(BlocklistService.bundledListAsset);
       await service.initialize();

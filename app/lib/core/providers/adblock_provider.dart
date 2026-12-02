@@ -5,16 +5,12 @@ import '../blocklist/content_rule_compiler.dart';
 import '../blocklist/cosmetic_filter.dart';
 import '../contracts/key_value_store.dart';
 import '../models/blocklist_rule.dart';
+import '../blocklist/canonical_parser.dart';
+import '../utils/background.dart';
 import '../storage/storage_keys.dart';
 import 'feature_flags_provider.dart';
 import 'settings_provider.dart';
 import 'site_settings_provider.dart';
-
-/// Runs compile work. The default runs it right here; the app can pass a runner
-/// that uses another isolate.
-typedef CompileRunner = Future<R> Function<R>(R Function() job);
-
-Future<R> _runHere<R>(R Function() job) async => job();
 
 /// Everything about ad blocking in one place: whether it is on, for which
 /// sites, which list is in use, and the compiled rules for the engine. It
@@ -28,9 +24,9 @@ class AdblockProvider extends ChangeNotifier {
     required this.flags,
     required this._store,
     DateTime Function()? clock,
-    CompileRunner? runner,
+    BackgroundRunner? runner,
   }) : _clock = clock ?? DateTime.now,
-       _runner = runner ?? _runHere {
+       _runner = runner ?? runHere {
     blocklist.addListener(_changed);
     settings.addListener(_changed);
     sites.addListener(_changed);
@@ -46,7 +42,7 @@ class AdblockProvider extends ChangeNotifier {
   final FeatureFlagsProvider flags;
   final KeyValueStore _store;
   final DateTime Function() _clock;
-  final CompileRunner _runner;
+  final BackgroundRunner _runner;
 
   CosmeticFilter? _cosmetic;
   int _cosmeticVersion = -1;
@@ -54,6 +50,8 @@ class AdblockProvider extends ChangeNotifier {
   IosRuleLists? _ios;
   String? _androidKey;
   AndroidRuleSet? _android;
+  String? _iosSingleKey;
+  IosSingleList? _iosSingle;
 
   void _changed() => notifyListeners();
 
@@ -101,16 +99,38 @@ class AdblockProvider extends ChangeNotifier {
     return out;
   }
 
-  /// Android content blockers for the current list; compiled once per list
-  /// version, since per-site exceptions are applied by the engine.
+  /// One WebKit list, which is what the web view plugin takes; compiled once
+  /// per [cacheKey].
+  Future<IosSingleList> iosSingle() async {
+    final String key = cacheKey;
+    if (_iosSingle != null && _iosSingleKey == key) {
+      return _iosSingle!;
+    }
+    final IosSingleList out = await _compileIn<IosSingleList>(
+      _runner,
+      blocklist.canonicalText,
+      blocklist.rules,
+      _iosSingleJob,
+      exceptionHosts,
+    );
+    _iosSingleKey = key;
+    _iosSingle = out;
+    return out;
+  }
+
+  /// Android content blockers for the current list and per-site exceptions;
+  /// compiled once per [cacheKey].
   Future<AndroidRuleSet> androidSet() async {
-    final String key = 'v${blocklist.value.version}';
+    final String key = cacheKey;
     if (_android != null && _androidKey == key) {
       return _android!;
     }
-    final List<BlocklistRule> source = blocklist.rules;
-    final AndroidRuleSet out = await _runner<AndroidRuleSet>(
-      () => ContentRuleCompiler.compileAndroid(source),
+    final AndroidRuleSet out = await _compileIn<AndroidRuleSet>(
+      _runner,
+      blocklist.canonicalText,
+      blocklist.rules,
+      _androidJob,
+      exceptionHosts,
     );
     _androidKey = key;
     _android = out;
@@ -171,3 +191,39 @@ class AdblockProvider extends ChangeNotifier {
     super.dispose();
   }
 }
+
+typedef _Compile<R> = R Function(List<BlocklistRule> rules, List<String> hosts);
+
+/// Compiles on [runner]. When the list's text is known the job starts from it
+/// and parses it there, so only a string is copied between isolates; if not,
+/// the parsed rules are sent. Two functions, because a closure copies
+/// everything in its scope that any closure of that scope uses.
+Future<R> _compileIn<R>(
+  BackgroundRunner runner,
+  String? text,
+  List<BlocklistRule> rules,
+  _Compile<R> compile,
+  List<String> hosts,
+) => text == null
+    ? _compileRules<R>(runner, rules, compile, hosts)
+    : _compileText<R>(runner, text, compile, hosts);
+
+Future<R> _compileRules<R>(
+  BackgroundRunner runner,
+  List<BlocklistRule> rules,
+  _Compile<R> compile,
+  List<String> hosts,
+) => runner<R>(() => compile(rules, hosts));
+
+Future<R> _compileText<R>(
+  BackgroundRunner runner,
+  String text,
+  _Compile<R> compile,
+  List<String> hosts,
+) => runner<R>(() => compile(parseCanonical(text).rules, hosts));
+
+IosSingleList _iosSingleJob(List<BlocklistRule> rules, List<String> hosts) =>
+    ContentRuleCompiler.compileIosSingle(rules, exceptionHosts: hosts);
+
+AndroidRuleSet _androidJob(List<BlocklistRule> rules, List<String> hosts) =>
+    ContentRuleCompiler.compileAndroid(rules, exceptionHosts: hosts);

@@ -44,6 +44,65 @@ NavigationRequest requestFor(String tabId, NavigationAction action) {
   );
 }
 
+List<T> _enumsOf<T>(Object? names, T? Function(String) parse) => <T>[
+  for (final Object? name in (names as List<Object?>? ?? const <Object?>[]))
+    ?parse(name! as String),
+];
+
+/// The plugin's content blocker for one rule in WebKit's shape.
+///
+/// Built directly: the plugin's own `fromMap` passes a missing
+/// `url-filter-is-case-sensitive` into a non-null `bool`, which throws.
+/// A rule with an action the plugin does not know is skipped (null).
+@visibleForTesting
+ContentBlocker? contentBlockerFor(Map<String, Object?> entry) {
+  final Map<String, Object?> trigger =
+      (entry['trigger']! as Map<String, Object?>);
+  final Map<String, Object?> action =
+      (entry['action']! as Map<String, Object?>);
+  final ContentBlockerActionType? type =
+      ContentBlockerActionType.fromNativeValue(action['type'] as String?);
+  if (type == null) {
+    return null;
+  }
+  // A resource type the plugin does not know is dropped by it, which would
+  // widen the rule to every type. Such a rule is skipped instead.
+  final int namedTypes =
+      (trigger['resource-type'] as List<Object?>?)?.length ?? 0;
+  final List<ContentBlockerTriggerResourceType> knownTypes =
+      _enumsOf<ContentBlockerTriggerResourceType>(
+        trigger['resource-type'],
+        ContentBlockerTriggerResourceType.fromNativeValue,
+      );
+  final int namedLoads = (trigger['load-type'] as List<Object?>?)?.length ?? 0;
+  final List<ContentBlockerTriggerLoadType> knownLoads =
+      _enumsOf<ContentBlockerTriggerLoadType>(
+        trigger['load-type'],
+        ContentBlockerTriggerLoadType.fromNativeValue,
+      );
+  if (knownTypes.length != namedTypes || knownLoads.length != namedLoads) {
+    return null;
+  }
+  List<String> strings(String key) => <String>[
+    ...(trigger[key] as List<Object?>? ?? const <Object?>[]).cast<String>(),
+  ];
+  return ContentBlocker(
+    trigger: ContentBlockerTrigger(
+      urlFilter: trigger['url-filter']! as String,
+      resourceType: knownTypes,
+      loadType: knownLoads,
+      ifDomain: strings('if-domain'),
+      unlessDomain: strings('unless-domain'),
+      ifTopUrl: strings('if-top-url'),
+      unlessTopUrl: strings('unless-top-url'),
+    ),
+    action: ContentBlockerAction(
+      type: type,
+      selector: action['selector'] as String?,
+    ),
+  );
+}
+
 /// [BrowserEngine] over `flutter_inappwebview`, shared by both platforms.
 /// The platform engines only adjust settings.
 abstract class InAppWebViewEngineBase implements BrowserEngine {
@@ -59,6 +118,18 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   final Map<String, InAppWebViewController> _controllers =
       <String, InAppWebViewController>{};
   NavigationPolicy? _policy;
+  List<ContentBlocker> _blockers = const <ContentBlocker>[];
+  PageScriptProvider? _pageScripts;
+
+  /// Whether network blocking rules are handed to the plugin. iPhone turns
+  /// this off until WebKit's acceptance of the lists has been proven: the
+  /// plugin compiles one list per view and, if WebKit refuses it, never loads
+  /// the page.
+  @protected
+  bool get applyContentRules => true;
+
+  @override
+  bool get appliesContentRules => applyContentRules;
 
   /// Platform-specific changes to the settings of a tab.
   @protected
@@ -92,6 +163,9 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       userAgent: userAgentFor(config),
       isInspectable: kDebugMode,
     );
+    if (applyContentRules && _blockers.isNotEmpty) {
+      settings.contentBlockers = _blockers;
+    }
     configureSettings(settings, config);
     return settings;
   }
@@ -145,6 +219,54 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       await controller.loadUrl(
         urlRequest: URLRequest(url: WebUri.uri(fallback)),
       );
+    }
+  }
+
+  @override
+  void setPageScripts(PageScriptProvider? provider) => _pageScripts = provider;
+
+  @override
+  Future<void> setContentRules(ContentRules rules) async {
+    if (!applyContentRules) {
+      return;
+    }
+    _blockers = <ContentBlocker>[
+      for (final Map<String, Object?> entry in rules.entries)
+        ?contentBlockerFor(entry),
+    ];
+    for (final InAppWebViewController controller in <InAppWebViewController>[
+      ..._controllers.values,
+    ]) {
+      try {
+        final InAppWebViewSettings? current = await controller.getSettings();
+        if (current == null) {
+          continue;
+        }
+        current.contentBlockers = _blockers;
+        await controller.setSettings(settings: current);
+      } on Exception {
+        // A view that went away while we asked keeps nothing to update.
+      }
+    }
+  }
+
+  /// Runs the page script for [url] in [controller], if there is one.
+  Future<void> _runPageScript(
+    InAppWebViewController controller,
+    WebUri? url,
+  ) async {
+    final PageScriptProvider? provider = _pageScripts;
+    final Uri? uri = url?.uriValue;
+    if (provider == null || uri == null) {
+      return;
+    }
+    try {
+      final String? script = provider(uri);
+      if (script != null && script.isNotEmpty) {
+        await controller.evaluateJavascript(source: script);
+      }
+    } on Exception {
+      // A page that went away, or a provider that threw, never breaks loading.
     }
   }
 
@@ -362,12 +484,14 @@ class _WebTabState extends State<_WebTab> {
         if (url != null) {
           widget.sink(PageStarted(_tabId, url));
         }
+        unawaited(widget.engine._runPageScript(controller, url));
       },
       onLoadStop: (InAppWebViewController controller, WebUri? url) async {
         await _pull?.endRefreshing();
         if (url != null) {
           widget.sink(PageFinished(_tabId, url));
         }
+        unawaited(widget.engine._runPageScript(controller, url));
         await _emitNavigationState(controller, url);
         await _emitFavicon(controller);
         final double? scroll = _scrollAfterLoad;

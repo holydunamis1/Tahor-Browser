@@ -49,7 +49,8 @@ class CosmeticFilter {
         : out;
   }
 
-  /// JavaScript, to run when the document starts, that hides [selectors]. Each
+  /// JavaScript, to run as a page starts and again once it has loaded, that
+  /// hides [selectors]; running it twice leaves one style element. Each
   /// selector is its own style rule, so one invalid selector never disables the
   /// others. Evaluates to nothing when there is nothing to hide.
   static String styleScript(List<String> selectors) {
@@ -57,6 +58,8 @@ class CosmeticFilter {
       return '';
     }
     return '(function(){'
+        'var o=document.querySelectorAll(\'style[data-tahor="hide"]\');'
+        'for(var i=0;i<o.length;i++){o[i].parentNode.removeChild(o[i]);}'
         'var s=${jsonEncode(selectors)};'
         'var css=s.map(function(x){return x+"{display:none!important}"}).join("\\n");'
         'var st=document.createElement("style");'
