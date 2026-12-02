@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:tahorbrowser/core/blocklist/canonical_parser.dart';
+import 'package:tahorbrowser/core/blocklist/content_rule_compiler.dart';
+import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/providers/tabs_provider.dart';
 import 'package:tahorbrowser/platform/common/isolate_runner.dart';
 import 'package:tahorbrowser/platform/platform_factory.dart';
@@ -117,6 +120,12 @@ void main() {
       isNot(contains('/ads/blocked.js')),
       reason: 'a listed request must never reach the network',
     );
+    expect(
+      server.heads,
+      isEmpty,
+      reason: 'checking a request must not send a request of its own',
+    );
+    expect(server.requested.where((String p) => p == '/ok.js').length, 1);
     await expectEval(tester, app, 'String(window.okLoaded === true)', 'true');
     await expectEval(tester, app, 'String(window.adLoaded === true)', 'false');
     await expectEval(
@@ -236,6 +245,33 @@ void main() {
     final List<int> on1 = await measure(blocking: true);
     final List<int> off2 = await measure(blocking: false);
     final List<int> on2 = await measure(blocking: true);
+    // Where does any cost come from? The same page with only the host rules,
+    // only the path rules, and only the first 100 entries.
+    final List<Map<String, Object?>> every = ContentRuleCompiler.compileAndroid(
+      parseCanonical(app.deps.blocklist.canonicalText!).rules,
+    ).entries;
+    bool isHost(Map<String, Object?> e) =>
+        ((e['trigger']! as Map<String, Object?>)['url-filter']! as String)
+            .startsWith('^');
+    final Map<String, List<Map<String, Object?>>> variants =
+        <String, List<Map<String, Object?>>>{
+          'hosts only': every.where(isHost).toList(),
+          'paths only': every.where((e) => !isHost(e)).toList(),
+          'first 100': every.take(100).toList(),
+        };
+    for (final MapEntry<String, List<Map<String, Object?>>> v
+        in variants.entries) {
+      await app.platform.engine.setContentRules(ContentRules(v.value));
+      await pumpFor(tester, const Duration(seconds: 3));
+      await loadMillis();
+      final List<int> times = <int>[
+        for (int i = 0; i < 3; i++) await loadMillis(),
+      ];
+      debugPrint(
+        'ADBLOCK-PERF ${v.key} entries=${v.value.length} '
+        'median=${median(times)}ms $times',
+      );
+    }
     final int off = median(<int>[...off1, ...off2]);
     final int on = median(<int>[...on1, ...on2]);
     debugPrint(

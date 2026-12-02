@@ -43,6 +43,11 @@ dev_dependencies:
   flutter_launcher_icons: 0.14.4
   flutter_native_splash: 2.4.7
 
+# The one patched copy of a dependency (D-115, third_party/.../PATCHES.md).
+dependency_overrides:
+  flutter_inappwebview_android:
+    path: ../third_party/flutter_inappwebview_android
+
 flutter:
   generate: true
 

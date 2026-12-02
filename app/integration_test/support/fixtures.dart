@@ -66,8 +66,13 @@ class FixtureServer {
 
   final HttpServer _server;
 
-  /// The paths (without queries) the web view has asked for, in order.
+  /// The paths (without queries) the web view has asked for with GET, in order.
   final List<String> requested = <String>[];
+
+  /// Paths asked for with HEAD. A browser has no reason to send one for a page
+  /// or its resources; the plugin's content blocker once sent one for every
+  /// address it checked (D-115).
+  final List<String> heads = <String>[];
 
   static Future<FixtureServer> start() async {
     final HttpServer server = await HttpServer.bind(
@@ -84,7 +89,7 @@ class FixtureServer {
 
   void _handle(HttpRequest request) {
     final String path = request.uri.path;
-    requested.add(path);
+    (request.method == 'HEAD' ? heads : requested).add(path);
     final HttpResponse response = request.response;
     if (path.startsWith('/p/') && path.endsWith('.gif')) {
       response.headers.contentType = ContentType('image', 'gif');
