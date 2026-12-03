@@ -108,8 +108,8 @@ void main() {
       expect(entries(), isNotEmpty);
       expect(
         triggerOf(entries().first)['url-filter'],
-        r'.*tiny\.one.*',
-        reason: 'Android matches whole addresses, so the pattern is opened',
+        allOf(startsWith('\u0001P'), contains(r'.*tiny\.one.*')),
+        reason: 'a prefiltered pattern list whose expression is opened to the whole address',
       );
     });
 
@@ -148,7 +148,10 @@ void main() {
       await blocklist.refresh();
       await pumpEventQueue();
       expect(engine.contentRulesCalls, 2);
-      expect(triggerOf(entries().first)['url-filter'], r'.*new\.one.*');
+      expect(
+        triggerOf(entries().first)['url-filter'],
+        allOf(startsWith('\u0001P'), contains(r'.*new\.one.*')),
+      );
       expect(engine.calls.where((String c) => c.startsWith('reload')), isEmpty);
     });
 
