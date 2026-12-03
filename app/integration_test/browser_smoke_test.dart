@@ -44,7 +44,13 @@ void main() {
       () => tabs.activeTab.title == 'Page B',
       what: 'Page B to load',
     );
-    expect(tabs.value.activeRuntime.canGoBack, isTrue);
+    // The title arrives before the page finishes, which is when Back becomes
+    // available, so wait for it rather than read it at once.
+    await pumpUntil(
+      tester,
+      () => tabs.value.activeRuntime.canGoBack,
+      what: 'Back to become available',
+    );
 
     tabs.goBack();
     await pumpUntil(
@@ -52,7 +58,11 @@ void main() {
       () => tabs.activeTab.title == 'Page A',
       what: 'Back to Page A',
     );
-    expect(tabs.value.activeRuntime.canGoForward, isTrue);
+    await pumpUntil(
+      tester,
+      () => tabs.value.activeRuntime.canGoForward,
+      what: 'Forward to become available',
+    );
 
     tabs.goForward();
     await pumpUntil(
