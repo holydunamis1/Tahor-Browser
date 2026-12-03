@@ -252,7 +252,10 @@ void main() {
     ).entries;
     bool isHost(Map<String, Object?> e) =>
         ((e['trigger']! as Map<String, Object?>)['url-filter']! as String)
-            .startsWith('^');
+            .startsWith(
+              '${ContentRuleCompiler.filterMark}'
+              '${ContentRuleCompiler.hostListKind}',
+            );
     final Map<String, List<Map<String, Object?>>> variants =
         <String, List<Map<String, Object?>>>{
           'hosts only': every.where(isHost).toList(),
