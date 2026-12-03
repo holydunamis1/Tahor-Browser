@@ -71,6 +71,8 @@ public class ContentBlockerHandler {
         String host = u.getHost();
         int port = u.getPort();
         String scheme = u.getScheme();
+        // TAHOR PATCH 3: lower case once per request, not once per rule.
+        String urlLower = url.toLowerCase(Locale.ROOT);
         // thread safe copy list
         List<ContentBlocker> ruleListCopy = new CopyOnWriteArrayList<ContentBlocker>(ruleList);
 
@@ -83,8 +85,7 @@ public class ContentBlockerHandler {
 
             ContentBlockerAction action = contentBlocker.getAction();
 
-            Matcher m = trigger.getUrlFilterPatternCompiled().matcher(url);
-            if (m.matches()) {
+            if (trigger.getUrlMatcher().matches(url, urlLower, host)) {
 
                 // TAHOR PATCH 2: upstream returned here, so one rule whose type did not
                 // fit ended the check for every rule after it. The next rule is tried.

@@ -60,8 +60,8 @@ class AndroidRuleSet {
 abstract final class ContentRuleCompiler {
   static const int webKitListLimit = 50000;
   static const int androidEntryCap = 5000;
-  static const int androidHostsPerEntry = 400;
-  static const int androidPathsPerEntry = 50;
+  static const int androidHostsPerEntry = 5000;
+  static const int androidPathsPerEntry = 1000;
 
   /// Identifies a compiled result: the list version and the per-site
   /// exceptions it was compiled with.
@@ -297,6 +297,106 @@ abstract final class ContentRuleCompiler {
             '$scheme://$prefix$end',
   ];
 
+  /// Starts the url-filter of a rule the patched plugin reads as a host list
+  /// (`H`) or a prefiltered pattern list (`P`); see `UrlMatcher.java` in
+  /// `third_party/flutter_inappwebview_android` (D-115, patch 3).
+  static const String filterMark = '\u0001';
+  static const String hostListKind = 'H';
+  static const String patternListKind = 'P';
+  static const String recordSeparator = '\u001e';
+  static const String unitSeparator = '\u001f';
+
+  static const String _standardHostAnchor = r'^[^:]+://+([^:/]+\.)?';
+
+  /// A string every address [pattern] can match must contain (compared in
+  /// lower case), or '' when none can be promised. The patched plugin skips
+  /// the expression for an address that lacks it, so a wrong answer here would
+  /// let ads through: it errs towards '' (a pattern with a group or an
+  /// alternative promises nothing), drops a character that a quantifier made
+  /// optional, and counts only runs of plain characters of three or more.
+  static String requiredLiteral(String pattern) {
+    final String p = pattern.startsWith(_standardHostAnchor)
+        ? pattern.substring(_standardHostAnchor.length)
+        : pattern;
+    if (p.contains('|') || p.contains('(')) {
+      return '';
+    }
+    final RegExp plainEscape = RegExp(r'[^A-Za-z0-9]');
+    String best = '';
+    final StringBuffer run = StringBuffer();
+    bool lastWasLiteral = false;
+    void flush() {
+      final String text = run.toString();
+      if (text.length > best.length) {
+        best = text;
+      }
+      run.clear();
+      lastWasLiteral = false;
+    }
+
+    int i = 0;
+    while (i < p.length) {
+      final String c = p[i];
+      if (c == r'\') {
+        if (i + 1 >= p.length) {
+          flush();
+          break;
+        }
+        final String n = p[i + 1];
+        if (plainEscape.hasMatch(n)) {
+          run.write(n);
+          lastWasLiteral = true;
+        } else {
+          // \d, \w, \b and the like are not literal text.
+          flush();
+        }
+        i += 2;
+        continue;
+      }
+      if (c == '*' || c == '?' || c == '{') {
+        if (lastWasLiteral && run.isNotEmpty) {
+          final String text = run.toString();
+          run
+            ..clear()
+            ..write(text.substring(0, text.length - 1));
+        }
+        flush();
+        if (c == '{') {
+          final int close = p.indexOf('}', i);
+          i = close < 0 ? p.length : close + 1;
+        } else {
+          i++;
+        }
+        continue;
+      }
+      if (c == '+') {
+        // The character before it is required, but a run cannot go on past it.
+        flush();
+        i++;
+        continue;
+      }
+      if (c == '[') {
+        flush();
+        int j = i + 1;
+        while (j < p.length && p[j] != ']') {
+          j += p[j] == r'\' ? 2 : 1;
+        }
+        i = j + 1;
+        continue;
+      }
+      if (c == '.' || c == '^' || c == '\$' || c == ')' || c == '}') {
+        flush();
+        i++;
+        continue;
+      }
+      run.write(c);
+      lastWasLiteral = true;
+      i++;
+    }
+    flush();
+    return best.length >= 3 ? best.toLowerCase() : '';
+  }
+
   /// True when Dart (and so Java, for this subset) can compile [pattern].
   static bool _compiles(String pattern) {
     try {
@@ -353,12 +453,17 @@ abstract final class ContentRuleCompiler {
           final String key = _shapeKey(plain);
           final RegExpMatch? host = _hostOnly.firstMatch(rule.urlFilter);
           if (host != null) {
-            hostGroups.putIfAbsent(key, () => <String>[]).add(host.group(1)!);
+            hostGroups
+                .putIfAbsent(key, () => <String>[])
+                .add(host.group(1)!.replaceAll(r'\', ''));
             shapes.putIfAbsent(key, () => plain);
           } else if (_compiles(androidFilter(rule.urlFilter))) {
             pathGroups
                 .putIfAbsent(key, () => <String>[])
-                .add(androidFilter(rule.urlFilter));
+                .add(
+                  '${requiredLiteral(rule.urlFilter)}$unitSeparator'
+                  '${androidFilter(rule.urlFilter)}',
+                );
             shapes.putIfAbsent(key, () => plain);
           } else {
             skipped++;
@@ -408,9 +513,9 @@ abstract final class ContentRuleCompiler {
     }
 
     String joinHosts(List<String> hosts) =>
-        r'^[^:]+://+([^:/]+\.)?(' + hosts.join('|') + r')[/:?].*';
-    String joinPaths(List<String> paths) =>
-        paths.length == 1 ? paths.single : '(?:${paths.join('|')})';
+        '$filterMark$hostListKind${hosts.join(',')}';
+    String joinPaths(List<String> records) =>
+        '$filterMark$patternListKind${records.join(recordSeparator)}';
 
     final List<Map<String, Object?>> all = <Map<String, Object?>>[
       ...merge(hostGroups, hostsPerEntry, joinHosts, plainOnes: true),

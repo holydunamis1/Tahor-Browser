@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 public class ContentBlockerTrigger {
@@ -14,6 +15,7 @@ public class ContentBlockerTrigger {
     @NonNull
     private String urlFilter;
     private Pattern urlFilterPatternCompiled;
+    private UrlMatcher urlMatcher;
     private Boolean urlFilterIsCaseSensitive;
     private List<ContentBlockerTriggerResourceType> resourceType = new ArrayList<>();
     private List<String> ifDomain = new ArrayList<>();
@@ -28,7 +30,9 @@ public class ContentBlockerTrigger {
         this.urlFilterIsCaseSensitive = urlFilterIsCaseSensitive != null ? urlFilterIsCaseSensitive : false;
 
         this.urlFilter = urlFilter;
-        this.urlFilterPatternCompiled = Pattern.compile(this.urlFilter, this.urlFilterIsCaseSensitive ? 0 : Pattern.CASE_INSENSITIVE);
+        // TAHOR PATCH 3: the url-filter may be a host list or a prefiltered pattern list.
+        this.urlMatcher = UrlMatcher.parse(this.urlFilter, this.urlFilterIsCaseSensitive ? 0 : Pattern.CASE_INSENSITIVE);
+        this.urlFilterPatternCompiled = this.urlMatcher.plainPattern();
 
         this.resourceType = resourceType != null ? resourceType : this.resourceType;
         this.ifDomain = ifDomain != null ? ifDomain : this.ifDomain;
@@ -70,6 +74,10 @@ public class ContentBlockerTrigger {
 
     public void setUrlFilter(@NonNull String urlFilter) {
         this.urlFilter = urlFilter;
+    }
+
+    UrlMatcher getUrlMatcher() {
+        return urlMatcher;
     }
 
     public Pattern getUrlFilterPatternCompiled() {
@@ -144,7 +152,7 @@ public class ContentBlockerTrigger {
         ContentBlockerTrigger that = (ContentBlockerTrigger) o;
 
         if (!urlFilter.equals(that.urlFilter)) return false;
-        if (!urlFilterPatternCompiled.equals(that.urlFilterPatternCompiled)) return false;
+        if (!Objects.equals(urlFilterPatternCompiled, that.urlFilterPatternCompiled)) return false;
         if (!urlFilterIsCaseSensitive.equals(that.urlFilterIsCaseSensitive)) return false;
         if (!resourceType.equals(that.resourceType)) return false;
         if (!ifDomain.equals(that.ifDomain)) return false;
@@ -157,7 +165,7 @@ public class ContentBlockerTrigger {
     @Override
     public int hashCode() {
         int result = urlFilter.hashCode();
-        result = 31 * result + urlFilterPatternCompiled.hashCode();
+        result = 31 * result + Objects.hashCode(urlFilterPatternCompiled);
         result = 31 * result + urlFilterIsCaseSensitive.hashCode();
         result = 31 * result + resourceType.hashCode();
         result = 31 * result + ifDomain.hashCode();

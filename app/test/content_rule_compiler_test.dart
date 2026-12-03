@@ -187,11 +187,68 @@ void main() {
     String filterOf(Map<String, Object?> entry) =>
         trigger(entry)['url-filter']! as String;
 
-    /// How Android's matcher reads a pattern: it must match the whole address.
-    bool matchesWhole(String filter, String url) =>
-        RegExp('^(?:$filter)\$', caseSensitive: false).hasMatch(url);
+    String hostMark() =>
+        '${ContentRuleCompiler.filterMark}${ContentRuleCompiler.hostListKind}';
+    String patternMark() =>
+        '${ContentRuleCompiler.filterMark}'
+        '${ContentRuleCompiler.patternListKind}';
 
-    test('host blocks with the same conditions become one pattern', () {
+    /// The hosts of a host-list entry.
+    List<String> hostsOf(Map<String, Object?> entry) =>
+        filterOf(entry).substring(hostMark().length).split(',');
+
+    /// The records of a pattern-list entry: (literal, expression).
+    List<(String, String)> recordsOf(Map<String, Object?> entry) =>
+        <(String, String)>[
+          for (final String r
+              in filterOf(entry)
+                  .substring(patternMark().length)
+                  .split(ContentRuleCompiler.recordSeparator))
+            (
+              r.split(ContentRuleCompiler.unitSeparator).first,
+              r.split(ContentRuleCompiler.unitSeparator).last,
+            ),
+        ];
+
+    /// What the patched plugin answers for an entry (`UrlMatcher.java`): a host
+    /// list matches the address's host or a subdomain of it; a pattern list
+    /// tries an expression, against the whole address, only when the address
+    /// contains its literal.
+    bool entryMatches(Map<String, Object?> entry, String url) {
+      final String filter = filterOf(entry);
+      if (filter.startsWith(hostMark())) {
+        final String? host = Uri.tryParse(url)?.host.toLowerCase();
+        if (host == null || host.isEmpty) {
+          return false;
+        }
+        final Set<String> hosts = hostsOf(entry).toSet();
+        final List<String> labels = host.split('.');
+        for (int i = 0; i < labels.length; i++) {
+          if (hosts.contains(labels.sublist(i).join('.'))) {
+            return true;
+          }
+        }
+        return false;
+      }
+      if (filter.startsWith(patternMark())) {
+        final String lower = url.toLowerCase();
+        for (final (String literal, String expression) in recordsOf(entry)) {
+          if (literal.isNotEmpty && !lower.contains(literal)) {
+            continue;
+          }
+          if (RegExp(
+            '^(?:$expression)\$',
+            caseSensitive: false,
+          ).hasMatch(url)) {
+            return true;
+          }
+        }
+        return false;
+      }
+      return RegExp('^(?:$filter)\$', caseSensitive: false).hasMatch(url);
+    }
+
+    test('host blocks with the same conditions become one host list', () {
       final AndroidRuleSet out = ContentRuleCompiler.compileAndroid(
         <BlocklistRule>[
           block(hostRule('a.com')),
@@ -200,28 +257,29 @@ void main() {
         ],
       );
       expect(out.entries.length, 1);
-      expect(filterOf(out.entries.single), contains(r'(a\.com|b\.org|c\.net)'));
+      expect(filterOf(out.entries.single).startsWith(hostMark()), isTrue);
+      expect(hostsOf(out.entries.single), <String>['a.com', 'b.org', 'c.net']);
     });
 
-    test('the merged pattern matches whole addresses on the hosts only', () {
-      final String filter = filterOf(
-        ContentRuleCompiler.compileAndroid(<BlocklistRule>[
-          block(hostRule('a.com')),
-          block(hostRule('b.org')),
-        ]).entries.single,
+    test('a host list matches the host and its subdomains, nothing else', () {
+      final Map<String, Object?> entry = ContentRuleCompiler.compileAndroid(
+        <BlocklistRule>[block(hostRule('a.com')), block(hostRule('b.org'))],
+      ).entries.single;
+      expect(entryMatches(entry, 'https://a.com/x'), isTrue);
+      expect(entryMatches(entry, 'https://sub.b.org/x?y=1'), isTrue);
+      expect(entryMatches(entry, 'http://a.com:8080/x.js'), isTrue);
+      expect(entryMatches(entry, 'https://a.com'), isTrue);
+      expect(entryMatches(entry, 'https://user@a.com/'), isTrue);
+      expect(entryMatches(entry, 'https://a.com.evil.net/x'), isFalse);
+      expect(entryMatches(entry, 'https://nota.com/x'), isFalse);
+      expect(
+        entryMatches(entry, 'https://evil.net/?u=https://a.com/'),
+        isFalse,
       );
-      expect(matchesWhole(filter, 'https://a.com/x'), isTrue);
-      expect(matchesWhole(filter, 'https://sub.b.org/x?y=1'), isTrue);
-      expect(matchesWhole(filter, 'http://a.com:8080/x.js'), isTrue);
-      expect(matchesWhole(filter, 'https://a.com'), isFalse);
-      expect(matchesWhole(filter, 'https://a.com.evil.net/x'), isFalse);
-      expect(matchesWhole(filter, 'https://nota.com/x'), isFalse);
-      expect(matchesWhole(filter, 'https://c.com/x'), isFalse);
+      expect(entryMatches(entry, 'https://c.com/x'), isFalse);
     });
 
     test('a pattern ending at the host separator still matches the rest', () {
-      // The converter's pattern stops at the separator; Android needs it to
-      // run to the end of the address.
       expect(
         ContentRuleCompiler.androidFilter(hostRule('a.com')).endsWith('.*'),
         isTrue,
@@ -253,28 +311,44 @@ void main() {
       });
 
       test('a path rule matches inside an address, as it does on WebKit', () {
-        final String filter = filterOf(
-          ContentRuleCompiler.compileAndroid(<BlocklistRule>[
-            block('-ad-sidebar\\.'),
-          ]).entries.single,
-        );
+        final Map<String, Object?> entry = ContentRuleCompiler.compileAndroid(
+          <BlocklistRule>[block('-ad-sidebar\\.')],
+        ).entries.single;
         expect(
-          matchesWhole(filter, 'https://x.com/img/a-ad-sidebar.png'),
+          entryMatches(entry, 'https://x.com/img/a-ad-sidebar.png'),
           isTrue,
         );
-        expect(matchesWhole(filter, 'https://x.com/img/a.png'), isFalse);
+        expect(
+          entryMatches(entry, 'https://x.com/img/A-AD-SIDEBAR.png'),
+          isTrue,
+        );
+        expect(entryMatches(entry, 'https://x.com/img/a.png'), isFalse);
       });
     });
 
-    test('path rules with the same conditions share an entry', () {
+    test('path rules with the same conditions share an entry, each with its literal', () {
       final AndroidRuleSet out = ContentRuleCompiler.compileAndroid(
         <BlocklistRule>[block('/ads/'), block('/banner/'), block('/promo/')],
       );
       expect(out.entries.length, 1);
-      final String filter = filterOf(out.entries.single);
-      expect(matchesWhole(filter, 'https://x.com/ads/1.js'), isTrue);
-      expect(matchesWhole(filter, 'https://x.com/promo/1.js'), isTrue);
-      expect(matchesWhole(filter, 'https://x.com/news/1.js'), isFalse);
+      expect(filterOf(out.entries.single).startsWith(patternMark()), isTrue);
+      expect(recordsOf(out.entries.single).map((r) => r.$1).toList(), <String>[
+        '/ads/',
+        '/banner/',
+        '/promo/',
+      ]);
+      expect(
+        entryMatches(out.entries.single, 'https://x.com/ads/1.js'),
+        isTrue,
+      );
+      expect(
+        entryMatches(out.entries.single, 'https://x.com/promo/1.js'),
+        isTrue,
+      );
+      expect(
+        entryMatches(out.entries.single, 'https://x.com/news/1.js'),
+        isFalse,
+      );
     });
 
     test('different conditions are kept apart', () {
@@ -311,9 +385,9 @@ void main() {
         );
         final List<String> order = <String>[
           for (final Map<String, Object?> e in out.entries)
-            filterOf(e).contains(r'plain\.com')
+            filterOf(e).contains('plain.com')
                 ? 'host-plain'
-                : filterOf(e).contains(r'third\.com')
+                : filterOf(e).contains('third.com')
                 ? 'host-third'
                 : filterOf(e).contains('path-plain')
                 ? 'path-plain'
@@ -411,6 +485,69 @@ void main() {
       expect(out.skipped, 1);
       expect(out.entries.length, 1);
       expect(filterOf(out.entries.single), contains('fine'));
+    });
+
+    group('required literal', () {
+      String lit(String p) => ContentRuleCompiler.requiredLiteral(p);
+
+      test('plain text with the host-end separator', () {
+        expect(lit(r'/openrtb2/auction[/:?]'), '/openrtb2/auction');
+      });
+
+      test('the standard host anchor is skipped and the longest run wins', () {
+        expect(
+          lit(r'^[^:]+://+([^:/]+\.)?cacheserve\..*/promodisplay/'),
+          '/promodisplay/',
+        );
+      });
+
+      test('escaped punctuation is text, escaped letters are not', () {
+        expect(lit(r'\.js\?key='), '.js?key=');
+        expect(lit(r'abc\dxy'), 'abc');
+      });
+
+      test('a character a quantifier made optional is not promised', () {
+        expect(lit('ab?cdef'), 'cdef');
+        expect(lit('wxyz*'), 'wxy');
+        expect(lit('x{2}yyy'), 'yyy');
+      });
+
+      test('an alternative or a group promises nothing', () {
+        expect(lit('abc|def'), '');
+        expect(lit('abc(def)?ghi'), '');
+      });
+
+      test('a run shorter than three promises nothing', () {
+        expect(lit('/a'), '');
+        expect(lit('xyz*'), '');
+        expect(lit('.*'), '');
+        expect(lit('/ad'), '/ad');
+      });
+
+      test('it is lower case, as the address is compared', () {
+        expect(lit('/Banner/'), '/banner/');
+      });
+
+      test('every record of a real-looking set carries a literal that the pattern needs', () {
+        // For each pattern, an address built from its own plain text matches
+        // the expression and so must contain the literal.
+        for (final (String pattern, String address) in <(String, String)>[
+          (r'/ads/banner\.', 'https://x.com/ads/banner.gif'),
+          (
+            r'\.com/.*markerclusterer_compiled\.js',
+            'https://a.com/x/markerclusterer_compiled.js',
+          ),
+          (r'/ad/image/.*', 'https://a.com/ad/image/1.png'),
+          (r'-ad-sidebar\.', 'https://a.com/img/x-ad-sidebar.png'),
+        ]) {
+          expect(
+            RegExp(ContentRuleCompiler.androidFilter(pattern))
+                .hasMatch(address),
+            isTrue,
+          );
+          expect(address.toLowerCase(), contains(lit(pattern)));
+        }
+      });
     });
 
     group('per-site exceptions', () {

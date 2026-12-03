@@ -35,6 +35,9 @@ if os.path.isfile(HANDLER):
     handler = open(HANDLER, encoding="utf-8").read()
     if "TAHOR PATCH 1" not in handler or '"HEAD"' in handler:
         fail(f"{HANDLER}: the patch that removes the per-request HEAD request is missing")
+    matcher = HANDLER.replace("ContentBlockerHandler.java", "UrlMatcher.java")
+    if "TAHOR PATCH 3" not in handler or not os.path.isfile(matcher):
+        fail(f"{HANDLER}: the patch that matches hosts and literals before expressions is missing")
     if not os.path.isfile(f"{VENDORED}/PATCHES.md"):
         fail(f"{VENDORED}/PATCHES.md is missing")
 

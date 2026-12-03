@@ -33,6 +33,37 @@ Same file, `checkUrl`. Upstream returned (allowing the request) as soon as one
 rule matched the address but failed its resource-type or load-type condition,
 so every rule after it was skipped. It now continues with the next rule.
 
+## Patch 3: matching without testing every rule's regular expression
+
+Files: new `content_blocker/UrlMatcher.java`, and small changes in
+`ContentBlockerTrigger.java` and `ContentBlockerHandler.java`.
+
+Upstream tried the regular expression of every rule against every request, in
+turn. With the real list (503 entries after merging) a page of 100 resources
+took 2.6 times as long to load on the emulator with the rules on, and the cost
+grew in step with the number of entries (about 60 microseconds per entry per
+request). Matching a list of expressions cannot meet a limit of 15% at that
+size.
+
+`UrlMatcher` answers the same question, "does this rule's `url-filter` match
+this address?", from the url-filter string, which is one of:
+
+- a plain regular expression, matched against the whole address (unchanged);
+- `\u0001H` followed by hosts separated by commas: matches an address whose host
+  is one of them or a subdomain of one, from a hash set;
+- `\u0001P` followed by records separated by `\u001e`, each `literal \u001f
+  expression`: the expression is tried only when the lower-case address contains
+  the literal, which `ContentRuleCompiler.requiredLiteral` (Dart) promises every
+  address the expression can match contains; it is compiled the first time it is
+  needed.
+
+The app writes the second and third forms (`ContentRuleCompiler.compileAndroid`),
+so the plugin's own Dart classes carry them in the `url-filter` field with no
+change to them. Checked before it was used: the old per-rule check and the new
+one agreed on every one of about 11,100 addresses (witnesses for 6,000 path
+rules and 1,600 host rules, plus decoys) except that the new one also matches a
+bare `https://host` and `https://user@host/`, which the old expressions missed.
+
 ## Upgrading
 
 When `flutter_inappwebview` is upgraded, copy the new package over this
