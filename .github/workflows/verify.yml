@@ -47,7 +47,7 @@ jobs:
         run: bash ../tool/ci_run.sh gen-l10n flutter gen-l10n
 
       - name: Format check
-        run: bash tool/ci_run.sh format bash -c "git ls-files '*.dart' | xargs -r dart format --output=none --set-exit-if-changed"
+        run: bash tool/ci_run.sh format bash -c "git ls-files '*.dart' | grep -v '^third_party/' | xargs -r dart format --output=none --set-exit-if-changed"
 
       - name: Analyze
         working-directory: app
