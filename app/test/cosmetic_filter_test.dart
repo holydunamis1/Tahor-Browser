@@ -60,6 +60,16 @@ void main() {
       expect(script, contains('.map('));
     });
 
+    test('running it twice leaves one style element', () {
+      final String script = CosmeticFilter.styleScript(<String>['.a']);
+      expect(script, contains('querySelectorAll'));
+      expect(script, contains('data-tahor'));
+      expect(
+        script.indexOf('removeChild'),
+        lessThan(script.indexOf('createElement')),
+      );
+    });
+
     test('quotes in a selector cannot end the string early', () {
       final String script = CosmeticFilter.styleScript(<String>['a[href="x"]']);
       expect(script, contains(r'a[href=\"x\"]'));

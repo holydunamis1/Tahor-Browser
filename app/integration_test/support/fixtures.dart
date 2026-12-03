@@ -19,7 +19,38 @@ abstract final class Fixtures {
         '${List<String>.generate(120, (int i) => '<p style="height:60px;margin:0">Line $i</p>').join()}',
   );
 
+  /// A page that asks for one script a blocklist should stop and one it
+  /// should not, and has an element a blocklist should hide.
+  static final String adPage = page(
+    'Ad page',
+    body:
+        '<script src="/ads/blocked.js"></script>'
+        '<script src="/ok.js"></script>'
+        '<div id="promo">Promo</div><div id="content">Content</div>',
+  );
+
+  /// A page of 100 small images, each with an address of its own so none comes
+  /// from the cache. [run] makes the addresses new for every load.
+  static String perf(String run) => page(
+    'Perf $run',
+    body: List<String>.generate(
+      100,
+      (int i) => '<img width="1" height="1" src="/p/$i.gif?run=$run">',
+    ).join(),
+  );
+
+  static final Map<String, String> scripts = <String, String>{
+    '/ads/blocked.js': 'window.adLoaded=true;',
+    '/ok.js': 'window.okLoaded=true;',
+  };
+
+  /// A 1x1 transparent GIF.
+  static final List<int> gif = base64Decode(
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  );
+
   static final Map<String, String> pages = <String, String>{
+    '/adpage': adPage,
     '/a': page('Page A'),
     '/b': page('Page B'),
     '/tall1': tall('Tall 1'),
@@ -35,6 +66,14 @@ class FixtureServer {
 
   final HttpServer _server;
 
+  /// The paths (without queries) the web view has asked for with GET, in order.
+  final List<String> requested = <String>[];
+
+  /// Paths asked for with HEAD. A browser has no reason to send one for a page
+  /// or its resources; the plugin's content blocker once sent one for every
+  /// address it checked (D-115).
+  final List<String> heads = <String>[];
+
   static Future<FixtureServer> start() async {
     final HttpServer server = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
@@ -49,8 +88,29 @@ class FixtureServer {
       Uri.parse('http://${_server.address.host}:${_server.port}$path');
 
   void _handle(HttpRequest request) {
-    final String? body = Fixtures.pages[request.uri.path];
+    final String path = request.uri.path;
+    (request.method == 'HEAD' ? heads : requested).add(path);
     final HttpResponse response = request.response;
+    if (path.startsWith('/p/') && path.endsWith('.gif')) {
+      response.headers.contentType = ContentType('image', 'gif');
+      response.add(Fixtures.gif);
+      response.close();
+      return;
+    }
+    final String? script = Fixtures.scripts[path];
+    if (script != null) {
+      response.headers.contentType = ContentType(
+        'application',
+        'javascript',
+        charset: 'utf-8',
+      );
+      response.add(utf8.encode(script));
+      response.close();
+      return;
+    }
+    final String? body = path == '/perf'
+        ? Fixtures.perf(request.uri.queryParameters['run'] ?? '0')
+        : Fixtures.pages[path];
     if (body == null) {
       response.statusCode = HttpStatus.notFound;
     } else {

@@ -23,6 +23,24 @@ except OSError:
 
 # ---------------------------------------------------------------- exact pins
 VERSION = re.compile(r"^\d+\.\d+\.\d+(?:\+\d+)?(?:-[0-9A-Za-z.]+)?$")
+# The one documented exception to "no forks" (D-115): a patched copy of the
+# plugin's Android package, because upstream's content blocker sends an HTTP
+# HEAD request to every URL it checks.
+ALLOWED_PATH_OVERRIDES = {
+    "flutter_inappwebview_android": "../third_party/flutter_inappwebview_android",
+}
+VENDORED = "third_party/flutter_inappwebview_android"
+HANDLER = f"{VENDORED}/android/src/main/java/com/pichillilorenzo/flutter_inappwebview_android/content_blocker/ContentBlockerHandler.java"
+if os.path.isfile(HANDLER):
+    handler = open(HANDLER, encoding="utf-8").read()
+    if "TAHOR PATCH 1" not in handler or '"HEAD"' in handler:
+        fail(f"{HANDLER}: the patch that removes the per-request HEAD request is missing")
+    matcher = HANDLER.replace("ContentBlockerHandler.java", "UrlMatcher.java")
+    if "TAHOR PATCH 3" not in handler or not os.path.isfile(matcher):
+        fail(f"{HANDLER}: the patch that matches hosts and literals before expressions is missing")
+    if not os.path.isfile(f"{VENDORED}/PATCHES.md"):
+        fail(f"{VENDORED}/PATCHES.md is missing")
+
 def check_pins(path):
     lines = open(path, encoding="utf8").read().splitlines()
     section = None
@@ -46,6 +64,9 @@ def check_pins(path):
             while j < len(lines) and (lines[j].startswith("    ") or not lines[j].strip()):
                 nested.append(lines[j].split("#", 1)[0].strip())
                 j += 1
+            allowed = ALLOWED_PATH_OVERRIDES.get(name) if section == "dependency_overrides" else None
+            if allowed is not None and [n for n in nested if n] == [f"path: {allowed}"]:
+                continue
             if "sdk: flutter" not in nested:
                 fail(f"{path}: {name} must be `sdk: flutter` or an exact version (no git or path forks)")
         elif not VERSION.match(val):

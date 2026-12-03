@@ -123,6 +123,27 @@ class FakeBrowserEngine implements BrowserEngine {
   bool failSaveState = false;
 
   @override
+  bool appliesContentRules = true;
+
+  /// The rules last given to [setContentRules].
+  ContentRules contentRules = ContentRules.none;
+
+  /// How many times [setContentRules] was called.
+  int contentRulesCalls = 0;
+
+  /// The page script provider last given to [setPageScripts].
+  PageScriptProvider? pageScripts;
+
+  @override
+  Future<void> setContentRules(ContentRules rules) async {
+    contentRules = rules;
+    contentRulesCalls++;
+  }
+
+  @override
+  void setPageScripts(PageScriptProvider? provider) => pageScripts = provider;
+
+  @override
   bool isLive(String tabId) => live.contains(tabId);
 
   @override

@@ -148,6 +148,25 @@ final class ErrorOccurred extends TabEvent {
   final bool isMainFrame;
 }
 
+/// Network blocking rules for the web views, in WebKit's rule shape
+/// (`trigger` and `action`). Each platform's compiler decides what goes in.
+@immutable
+class ContentRules {
+  const ContentRules(this.entries);
+
+  /// No blocking.
+  static const ContentRules none = ContentRules(<Map<String, Object?>>[]);
+
+  final List<Map<String, Object?>> entries;
+
+  bool get isEmpty => entries.isEmpty;
+}
+
+/// JavaScript to run in a page as it starts and again when it has loaded,
+/// chosen by the page's address. Null or empty means nothing to run. Must be
+/// fast and must not throw.
+typedef PageScriptProvider = String? Function(Uri pageUrl);
+
 /// Receives the events of one tab.
 typedef TabEventSink = void Function(TabEvent event);
 
@@ -186,4 +205,16 @@ abstract interface class BrowserEngine {
 
   /// A small PNG of what the tab shows, or null when that is not possible.
   Future<Uint8List?> takeThumbnail(String tabId);
+
+  /// Whether this engine hands network blocking rules to the web views. When
+  /// it does not, there is no point compiling them.
+  bool get appliesContentRules;
+
+  /// Sets the network blocking rules. Views built afterwards start with them
+  /// and live views are switched over; a page already showing keeps what it
+  /// loaded until it is reloaded.
+  Future<void> setContentRules(ContentRules rules);
+
+  /// Sets what runs in each page as it starts and loads (element hiding).
+  void setPageScripts(PageScriptProvider? provider);
 }
