@@ -208,7 +208,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
               tab: tab,
               runtime: runtime,
               deps: deps,
-              onSearchTap: _addressFocus.requestFocus,
             ),
             bottom: BrowserNavBar(
               tabsButton: TabCountButton(
@@ -242,10 +241,8 @@ class _PageArea extends StatelessWidget {
     required this.tab,
     required this.runtime,
     required this.deps,
-    required this.onSearchTap,
   });
 
-  final VoidCallback onSearchTap;
   final TabsState state;
   final TabModel tab;
   final TabRuntime runtime;
@@ -273,8 +270,7 @@ class _PageArea extends StatelessWidget {
                 ),
               ),
             ),
-        if (tab.isBlank)
-          Positioned.fill(child: NewTabPage(onSearchTap: onSearchTap)),
+        if (tab.isBlank) Positioned.fill(child: NewTabPage()),
         if (runtime.error != null)
           Positioned.fill(
             child: ColoredBox(

@@ -42,6 +42,12 @@ adb shell input text "en.m.wikipedia.org" || true
 adb shell input keyevent 66 || true
 sleep 12
 snap 03-page-loaded
+# The shield in the address bar opens the site's blocking sheet.
+tap $((W * 86 / 100)) $((H * 10 / 100))
+sleep 2
+snap 03b-shield-sheet
+adb shell input keyevent 4 || true
+sleep 1
 # The tab count button is the middle chip of the bottom bar.
 tap $((W / 2)) $((H * 91 / 100))
 sleep 3
@@ -53,6 +59,13 @@ snap 05-new-tab
 tap $((W * 90 / 100)) $((H * 91 / 100))
 sleep 2
 snap 06-menu
+# Settings is the last row of the menu on a blank tab.
+tap $((W * 25 / 100)) $((H * 90 / 100))
+sleep 2
+snap 08-settings
+adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 300 || true
+sleep 1
+snap 09-settings-scrolled
 adb shell input keyevent 4 || true
 sleep 1
 adb shell cmd uimode night yes || true

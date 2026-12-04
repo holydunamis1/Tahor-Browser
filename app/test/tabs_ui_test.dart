@@ -9,6 +9,7 @@ import 'package:tahorbrowser/core/models/session_snapshot.dart';
 import 'package:tahorbrowser/core/providers/feedback_provider.dart';
 import 'package:tahorbrowser/core/models/tab_model.dart';
 import 'package:tahorbrowser/core/storage/storage_keys.dart';
+import 'package:tahorbrowser/widgets/browser/new_tab_page.dart';
 import 'package:tahorbrowser/widgets/browser/tab_card.dart';
 import 'package:tahorbrowser/widgets/browser/tab_count_button.dart';
 import 'package:tahorbrowser/widgets/core/feedback_banner.dart';
@@ -41,20 +42,17 @@ void main() {
     ) async {
       await TestApp.pump(tester);
       expect(find.text('Fast, private browsing'), findsOneWidget);
-      expect(find.text('Search or enter address'), findsWidgets);
+      expect(find.text('Search or enter address'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
     });
 
-    appTest('tapping the search field opens the address bar', (
+    appTest('the start page has no second search field', (
       WidgetTester tester,
     ) async {
       await TestApp.pump(tester);
-      await tester.tap(find.byType(PremiumCard));
-      await tester.pumpAndSettle();
-      final EditableText field = tester.widget<EditableText>(
-        find.byType(EditableText),
-      );
-      expect(field.focusNode.hasFocus, isTrue);
+      expect(find.byType(NewTabPage), findsOneWidget);
+      expect(find.byType(PremiumCard), findsNothing);
+      expect(find.byType(EditableText), findsOneWidget);
     });
 
     appTest('once a page is open the start page is gone', (
