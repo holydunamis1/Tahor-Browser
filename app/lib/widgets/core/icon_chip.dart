@@ -39,10 +39,14 @@ class IconChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
+    final bool enabled = onTap != null || onLongPress != null;
+    // A disabled chip keeps its container at full strength and only softens
+    // the icon. Fading the whole chip to 40% left it close to invisible.
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: semanticLabel,
+      dimWhenDisabled: false,
       child: SizedBox.square(
         dimension: IconSizes.minHitTarget,
         child: Center(
@@ -59,11 +63,12 @@ class IconChip extends StatelessWidget {
                 child: AppIcon(
                   glyph,
                   filled: filled,
-                  color:
-                      color ??
-                      (selected
-                          ? theme.palette.accent
-                          : theme.palette.textPrimary),
+                  color: !enabled
+                      ? theme.palette.textTertiary
+                      : (color ??
+                            (selected
+                                ? theme.palette.accent
+                                : theme.palette.textPrimary)),
                 ),
               ),
             ),

@@ -286,10 +286,6 @@
   "@startPageTagline": {
     "description": "Line under the name on the start page."
   },
-  "startPageSearch": "Search or enter address",
-  "@startPageSearch": {
-    "description": "Text of the search field on the start page."
-  },
   "persistenceWarning": "Your tabs and settings may not be saved. Storage on this device isn't working.",
   "@persistenceWarning": {
     "description": "Warning shown when saving to the device failed."

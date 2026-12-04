@@ -4,24 +4,22 @@ import '../../core/constants/spacing.dart';
 import '../../core/theme/theme_builder.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../core/icon_wrapper.dart';
-import '../core/premium_card.dart';
 import '../icons/semantic_icons.dart';
 
-/// What a tab with no page shows: the name once, a line about the browser and
-/// a search field that opens the address bar. Bookmark shortcuts, a scan
-/// shortcut and the banner slot arrive with their batches.
+/// What a tab with no page shows: the name once and a line about the browser.
+/// The address bar above is the only place to type, so the page has no second
+/// search field. Bookmark shortcuts, a scan shortcut and the banner slot
+/// arrive with their batches, below the name.
 class NewTabPage extends StatelessWidget {
-  const NewTabPage({super.key, required this.onSearchTap});
-
-  /// Called when the search field is tapped; the screen focuses the address
-  /// bar.
-  final VoidCallback onSearchTap;
+  const NewTabPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
     final l10n = context.l10n;
-    return Center(
+    // A little above the middle, where the eye lands on a tall empty page.
+    return Align(
+      alignment: const Alignment(0, -0.35),
       child: SingleChildScrollView(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -68,13 +66,6 @@ class NewTabPage extends StatelessWidget {
                   style: theme.text.body.copyWith(
                     color: theme.palette.textSecondary,
                   ),
-                ),
-                const SizedBox(height: Spacing.xl),
-                PremiumCard(
-                  label: l10n.startPageSearch,
-                  leading: AppIcons.search,
-                  onTap: onSearchTap,
-                  showChevron: false,
                 ),
               ],
             ),
