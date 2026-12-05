@@ -445,7 +445,7 @@ void main() {
       );
       expect(
         tester.getSemantics(find.text('Your connection isn\'t private')),
-        containsSemantics(isHeader: true),
+        isSemantics(isHeader: true),
       );
       handle.dispose();
     });
