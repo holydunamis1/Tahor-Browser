@@ -68,6 +68,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
                 onChanged: deps.settings.setThemeMode,
               ),
+              SectionHeader(l10n.settingsPrivacy),
               SettingTile(
                 title: l10n.settingsAdBlocking,
                 glyph: AppIcons.shieldCheck,

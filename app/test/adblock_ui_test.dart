@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/blocklist/blocklist_service.dart';
 import 'package:tahorbrowser/core/constants/app_constants.dart';
+import 'package:tahorbrowser/core/models/site_setting.dart';
 import 'package:tahorbrowser/widgets/browser/shield_button.dart';
 import 'package:tahorbrowser/widgets/core/icon_chip.dart';
 import 'package:tahorbrowser/widgets/core/premium_toggle.dart';
@@ -69,12 +70,67 @@ void main() {
       expect(find.text('example.com'), findsWidgets);
       expect(find.text('Block ads on this site'), findsOneWidget);
 
-      await tester.tap(find.byType(PremiumToggle));
+      await tester.tap(find.text('Block ads on this site'));
       await tester.pumpAndSettle();
 
       expect(app.deps.siteSettings.adblockExceptions, <String>['example.com']);
       expect(app.deps.adblock.enabledFor('example.com'), isFalse);
       expect(app.deps.adblock.enabledFor('other.com'), isTrue);
+    });
+
+    appTest('the site sheet changes JavaScript, desktop and permissions', (
+      WidgetTester tester,
+    ) async {
+      final TestApp app = await TestApp.pump(tester);
+      await submit(tester, 'example.com');
+      await tester.tap(find.byType(ShieldButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Site settings'), findsOneWidget);
+
+      await tester.tap(find.text('JavaScript'));
+      await tester.pumpAndSettle();
+      expect(app.deps.siteSettings.forHost('example.com').jsEnabled, isFalse);
+      expect(find.text('Pages that need it will not work'), findsOneWidget);
+
+      await tester.tap(find.text('Desktop site'));
+      await tester.pumpAndSettle();
+      expect(app.deps.siteSettings.forHost('example.com').desktopMode, isTrue);
+
+      await tester.ensureVisible(find.text('Camera'));
+      await tester.tap(find.text('Camera'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block'));
+      await tester.pumpAndSettle();
+      expect(
+        app.deps.siteSettings.forHost('example.com').camera,
+        SitePermission.deny,
+      );
+      // Settings for other sites are untouched.
+      expect(app.deps.siteSettings.forHost('other.com').jsEnabled, isTrue);
+    });
+
+    appTest('the menu has a desktop site switch that follows a tap', (
+      WidgetTester tester,
+    ) async {
+      final TestApp app = await TestApp.pump(tester);
+      await submit(tester, 'example.com');
+      await tester.tap(chip('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desktop site'), findsOneWidget);
+      await tester.tap(find.text('Desktop site'));
+      await tester.pumpAndSettle();
+      expect(app.deps.siteSettings.forHost('example.com').desktopMode, isTrue);
+      // The menu stays open and shows the new state.
+      expect(find.text('Desktop site'), findsOneWidget);
+    });
+
+    appTest('the start page menu has no desktop site switch', (
+      WidgetTester tester,
+    ) async {
+      await TestApp.pump(tester);
+      await tester.tap(chip('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desktop site'), findsNothing);
     });
 
     appTest('the shield shows when a site is an exception', (

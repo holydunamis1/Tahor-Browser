@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 /// What the person decided for a site's camera, microphone or location.
 enum SitePermission { ask, allow, deny }
 
+/// What a site can ask for that has a stored answer.
+enum SitePermissionKind { camera, microphone, location }
+
 /// How one site is treated, when that differs from the defaults.
 @immutable
 class SiteSetting {
@@ -43,6 +46,21 @@ class SiteSetting {
   final SitePermission microphone;
   final SitePermission location;
   final DateTime? updatedAt;
+
+  /// The stored answer for [kind].
+  SitePermission permissionFor(SitePermissionKind kind) => switch (kind) {
+    SitePermissionKind.camera => camera,
+    SitePermissionKind.microphone => microphone,
+    SitePermissionKind.location => location,
+  };
+
+  /// A copy with the answer for [kind] replaced.
+  SiteSetting withPermission(SitePermissionKind kind, SitePermission value) =>
+      switch (kind) {
+        SitePermissionKind.camera => copyWith(camera: value),
+        SitePermissionKind.microphone => copyWith(microphone: value),
+        SitePermissionKind.location => copyWith(location: value),
+      };
 
   /// True when nothing differs from the defaults, so nothing is stored.
   bool get isDefault =>

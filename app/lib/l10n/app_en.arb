@@ -189,6 +189,10 @@
   "@settingsTitle": {
     "description": "Title of the settings screen."
   },
+  "settingsPrivacy": "Privacy",
+  "@settingsPrivacy": {
+    "description": "Header of the privacy group in settings."
+  },
   "settingsAppearance": "Appearance",
   "@settingsAppearance": {
     "description": "Settings section title for how the app looks."
@@ -431,10 +435,6 @@
   "@shieldOff": {
     "description": "Spoken label of the shield button when ad blocking is off everywhere."
   },
-  "shieldSheetTitle": "Ad blocking",
-  "@shieldSheetTitle": {
-    "description": "Title of the sheet opened by the shield button."
-  },
   "shieldSwitch": "Block ads on this site",
   "@shieldSwitch": {
     "description": "Switch that turns ad blocking on or off for one site."
@@ -446,5 +446,188 @@
   "shieldMoreSettings": "Ad blocking settings",
   "@shieldMoreSettings": {
     "description": "Row in the shield sheet that opens the ad blocking screen."
+  },
+  "jsDialogTitle": "{host} says",
+  "@jsDialogTitle": {
+    "description": "Title of a JavaScript alert, confirm or prompt; the page's host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "jsDialogOk": "OK",
+  "@jsDialogOk": {
+    "description": "Button that accepts a JavaScript dialog."
+  },
+  "jsDialogPrevent": "Prevent this page from showing more dialogs",
+  "@jsDialogPrevent": {
+    "description": "Switch offered after a page has shown two dialogs."
+  },
+  "siteSheetTitle": "Site settings",
+  "@siteSheetTitle": {
+    "description": "Title of the sheet opened from the shield."
+  },
+  "siteJavascript": "JavaScript",
+  "@siteJavascript": {
+    "description": "Switch for JavaScript on one site."
+  },
+  "siteJavascriptOff": "Pages that need it will not work",
+  "@siteJavascriptOff": {
+    "description": "Hint under the JavaScript switch when it is off."
+  },
+  "siteDesktop": "Desktop site",
+  "@siteDesktop": {
+    "description": "Switch that shows the computer version of a site."
+  },
+  "siteDesktopHint": "Shows the computer version of pages",
+  "@siteDesktopHint": {
+    "description": "Hint under the desktop site switch."
+  },
+  "sitePermissions": "Permissions",
+  "@sitePermissions": {
+    "description": "Header of the permission rows in site settings."
+  },
+  "permissionCamera": "Camera",
+  "@permissionCamera": {
+    "description": "Permission row."
+  },
+  "permissionMicrophone": "Microphone",
+  "@permissionMicrophone": {
+    "description": "Permission row."
+  },
+  "permissionLocation": "Location",
+  "@permissionLocation": {
+    "description": "Permission row."
+  },
+  "permissionAsk": "Ask",
+  "@permissionAsk": {
+    "description": "Choice: ask each time."
+  },
+  "permissionAllow": "Allow",
+  "@permissionAllow": {
+    "description": "Choice: always allow."
+  },
+  "permissionBlock": "Block",
+  "@permissionBlock": {
+    "description": "Choice: never allow."
+  },
+  "permissionPromptCamera": "{host} wants to use your camera",
+  "@permissionPromptCamera": {
+    "description": "Title of the camera permission prompt.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionPromptMicrophone": "{host} wants to use your microphone",
+  "@permissionPromptMicrophone": {
+    "description": "Title of the microphone permission prompt.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionPromptLocation": "{host} wants to know your location",
+  "@permissionPromptLocation": {
+    "description": "Title of the location permission prompt.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionPromptAllow": "Allow",
+  "@permissionPromptAllow": {
+    "description": "Primary button of a permission prompt."
+  },
+  "permissionPromptDeny": "Don't allow",
+  "@permissionPromptDeny": {
+    "description": "Secondary button of a permission prompt."
+  },
+  "permissionPromptRemember": "Remember for this site",
+  "@permissionPromptRemember": {
+    "description": "Switch in a permission prompt."
+  },
+  "httpsFailedTitle": "Can't connect securely",
+  "@httpsFailedTitle": {
+    "description": "Title of the page shown when a site has no secure version."
+  },
+  "httpsFailedMessage": "{host} doesn't offer a secure connection, so what you send to it could be read by others.",
+  "@httpsFailedMessage": {
+    "description": "Explains the HTTPS failure page.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "httpsGoBack": "Go back",
+  "@httpsGoBack": {
+    "description": "Primary button on a warning page."
+  },
+  "httpsContinue": "Continue over HTTP",
+  "@httpsContinue": {
+    "description": "Button that loads the insecure version once."
+  },
+  "certTitle": "Your connection isn't private",
+  "@certTitle": {
+    "description": "Title of the certificate error page."
+  },
+  "certMessage": "The identity of {host} can't be confirmed, so the connection isn't safe.",
+  "@certMessage": {
+    "description": "Explains the certificate error page.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certDetails": "Details",
+  "@certDetails": {
+    "description": "Button that expands the technical details."
+  },
+  "certProceed": "Continue anyway (unsafe)",
+  "@certProceed": {
+    "description": "Button that loads the site despite the certificate error, for this visit only."
+  },
+  "systemBrowserBanner": "{host} may work better in your system browser.",
+  "@systemBrowserBanner": {
+    "description": "Banner offered when a site refuses embedded web views.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "systemBrowserOpen": "Open",
+  "@systemBrowserOpen": {
+    "description": "Banner button that opens the page in the system browser."
+  },
+  "imageMenuOpen": "Open image",
+  "@imageMenuOpen": {
+    "description": "Image menu row."
+  },
+  "imageMenuNewTab": "Open in new tab",
+  "@imageMenuNewTab": {
+    "description": "Image menu row."
+  },
+  "imageMenuCopy": "Copy image link",
+  "@imageMenuCopy": {
+    "description": "Image menu row."
+  },
+  "imageMenuShare": "Share",
+  "@imageMenuShare": {
+    "description": "Image menu row."
+  },
+  "viewModeMobile": "Mobile site",
+  "@viewModeMobile": {
+    "description": "Spoken state of the view mode control."
+  },
+  "viewModeDesktop": "Desktop site",
+  "@viewModeDesktop": {
+    "description": "Spoken state of the view mode control."
   }
 }
