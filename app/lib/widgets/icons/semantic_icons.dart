@@ -233,4 +233,20 @@ abstract final class AppIcons {
     bold: PhosphorIconsBold.star,
     fill: PhosphorIconsFill.star,
   );
+  static const AppIconGlyph camera = AppIconGlyph(
+    regular: PhosphorIconsRegular.camera,
+    bold: PhosphorIconsBold.camera,
+  );
+  static const AppIconGlyph microphone = AppIconGlyph(
+    regular: PhosphorIconsRegular.microphone,
+    bold: PhosphorIconsBold.microphone,
+  );
+  static const AppIconGlyph location = AppIconGlyph(
+    regular: PhosphorIconsRegular.mapPin,
+    bold: PhosphorIconsBold.mapPin,
+  );
+  static const AppIconGlyph image = AppIconGlyph(
+    regular: PhosphorIconsRegular.image,
+    bold: PhosphorIconsBold.image,
+  );
 }

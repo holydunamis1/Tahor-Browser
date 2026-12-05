@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../core/app_scope.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
+import '../core/models/site_setting.dart';
 import '../core/models/tab_model.dart';
 import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
@@ -16,8 +17,9 @@ import '../widgets/browser/browser_nav_bar.dart';
 import '../widgets/browser/new_tab_page.dart';
 import '../widgets/browser/page_progress_bar.dart';
 import '../widgets/browser/shield_button.dart';
-import '../widgets/browser/shield_sheet.dart';
+import '../widgets/browser/site_settings_sheet.dart';
 import '../widgets/browser/tab_count_button.dart';
+import '../widgets/browser/view_mode_toggle.dart';
 import '../widgets/core/app_scaffold.dart';
 import '../widgets/core/clipboard_action.dart';
 import '../widgets/core/error_state.dart';
@@ -103,6 +105,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
             }
           },
         ),
+      if (hasPage && SiteSettingsProvider.hostOf(tab.url) != null)
+        _desktopSiteAction(deps, SiteSettingsProvider.hostOf(tab.url)!),
       MenuAction(
         id: 'new-tab',
         label: l10n.menuNewTab,
@@ -130,6 +134,30 @@ class _BrowserScreenState extends State<BrowserScreen> {
     ];
   }
 
+  /// The mobile or desktop version of the showing site. The switch reads the
+  /// stored choice itself, so it follows a tap while the menu stays open.
+  MenuAction _desktopSiteAction(AppDependencies deps, String host) {
+    final l10n = context.l10n;
+    bool desktop() => deps.siteSettings.forHost(host).desktopMode ?? false;
+    Future<void> set(bool on) => deps.siteSettings.update(
+      host,
+      (SiteSetting s) => s.copyWith(desktopMode: on),
+    );
+    return MenuAction(
+      id: 'desktop-site',
+      label: l10n.siteDesktop,
+      glyph: desktop() ? AppIcons.desktop : AppIcons.mobile,
+      group: MenuGroup.page,
+      closesMenu: false,
+      onSelected: () => unawaited(set(!desktop())),
+      trailing: ListenableBuilder(
+        listenable: deps.siteSettings,
+        builder: (BuildContext context, Widget? _) =>
+            ViewModeToggle(desktop: desktop(), onChanged: set),
+      ),
+    );
+  }
+
   /// The ad-blocking shield, only while a web page is showing.
   Widget? _shield(AppDependencies deps, TabModel tab) {
     final String? host = SiteSettingsProvider.hostOf(tab.url);
@@ -145,7 +173,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ? ShieldState.on
             : ShieldState.siteOff,
         onTap: () => unawaited(
-          showShieldSheet(context: context, deps: deps, host: host),
+          showSiteSettingsSheet(context: context, deps: deps, host: host),
         ),
       ),
     );
