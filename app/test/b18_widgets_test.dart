@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/models/site_setting.dart';
@@ -444,10 +443,10 @@ void main() {
           ),
         ),
       );
-      final SemanticsNode node = tester.getSemantics(
-        find.text('Your connection isn\'t private'),
+      expect(
+        tester.getSemantics(find.text('Your connection isn\'t private')),
+        containsSemantics(isHeader: true),
       );
-      expect(node.getSemanticsData().hasFlag(SemanticsFlag.isHeader), isTrue);
       handle.dispose();
     });
 
