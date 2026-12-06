@@ -118,14 +118,14 @@ void main() {
   group('open tabs follow a change', () {
     test('every live tab is asked again when a site setting changes', () async {
       final String second = tabs.openTab(url: Uri.parse('https://a.com/'))!;
-      engine.calls.clear();
+      engine.refreshed.clear();
       await sites.update(
         'example.com',
         (SiteSetting s) => s.copyWith(desktopMode: true),
       );
       final String first = tabs.value.tabs.first.id;
-      expect(engine.calls, contains('refresh $first'));
-      expect(engine.calls, contains('refresh $second'));
+      expect(engine.refreshed, contains(first));
+      expect(engine.refreshed, contains(second));
     });
 
     test('a hibernated tab is left alone', () async {
@@ -134,24 +134,24 @@ void main() {
       tabs.selectTab(first);
       tabs.markHibernated(second);
       expect(tabs.value.isLive(second), isFalse);
-      engine.calls.clear();
+      engine.refreshed.clear();
       await sites.update(
         'example.com',
         (SiteSetting s) => s.copyWith(jsEnabled: false),
       );
-      expect(engine.calls.where((String c) => c == 'refresh $second'), isEmpty);
+      expect(engine.refreshed.where((String c) => c == second), isEmpty);
     });
   });
 
   test('after dispose the engine is left alone', () async {
     binding.dispose();
     expect(engine.siteBehaviorResolver, isNull);
-    engine.calls.clear();
+    engine.refreshed.clear();
     await sites.update(
       'example.com',
       (SiteSetting s) => s.copyWith(jsEnabled: false),
     );
-    expect(engine.calls.where((String c) => c.startsWith('refresh')), isEmpty);
+    expect(engine.refreshed, isEmpty);
   });
 
   group('SiteBehavior', () {

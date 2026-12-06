@@ -27,6 +27,7 @@ void main() {
         'startupMode': 'continueSession',
         'adblockEnabled': true,
         'blocklistAutoUpdate': false,
+        'httpsOnly': true,
       });
     });
 
