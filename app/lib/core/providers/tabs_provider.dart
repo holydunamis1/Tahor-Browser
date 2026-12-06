@@ -174,13 +174,10 @@ class TabsProvider extends ValueNotifier<TabsState> {
     required this._engine,
     required this._searchEngine,
     TabIdGenerator? idGenerator,
-    Uri? Function(String tabId)? takePendingUpgrade,
-    bool Function(Uri url)? needsSystemBrowser,
-    bool Function(Uri url, int status)? isEmbeddedBlock,
-  }) : _takePendingUpgrade = takePendingUpgrade,
-       _needsSystemBrowser = needsSystemBrowser,
-       _isEmbeddedBlock = isEmbeddedBlock,
-       _newId = idGenerator ?? _sequentialIds(),
+    this._takePendingUpgrade,
+    this._needsSystemBrowser,
+    this._isEmbeddedBlock,
+  }) : _newId = idGenerator ?? _sequentialIds(),
        super(const TabsState(tabs: <TabModel>[], activeIndex: 0)) {
     final TabModel first = TabModel(id: _newId());
     value = TabsState(

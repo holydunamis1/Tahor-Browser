@@ -8,8 +8,7 @@ import 'support/fixtures.dart';
 import 'support/test_app.dart';
 
 /// JavaScript on or off and the mobile or desktop version, per site, on a real
-/// web view. The fixture page puts what it saw in its title: "js <layout
-/// width> <user agent says desktop>", or "Static" when JavaScript did not run.
+/// web view. The fixture page puts what it saw in its title: `js <layout width> <desktop>`, or "Static" when JavaScript did not run.
 ///
 /// Every page here is plain http on the loopback, so these tests also show
 /// that HTTPS-only mode (on by default) leaves such addresses alone.

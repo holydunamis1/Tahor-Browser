@@ -11,6 +11,7 @@ String describeEvent(TabEvent e) => switch (e) {
   FaviconChanged() => 'favicon',
   NavigationStateChanged() => 'navigation',
   ErrorOccurred() => 'error',
+  HttpErrorReceived() => 'http error',
 };
 
 /// Compiles only while every [NavigationDecision] subclass is handled.
@@ -33,6 +34,7 @@ void main() {
       const FaviconChanged('t', null),
       const NavigationStateChanged('t', canGoBack: true, canGoForward: false),
       const ErrorOccurred('t', WebViewError.loadFailed()),
+      HttpErrorReceived('t', url: url, statusCode: 403, isMainFrame: true),
     ];
     expect(events.every((TabEvent e) => e.tabId == 't'), isTrue);
     expect(events.map(describeEvent).toSet().length, events.length);

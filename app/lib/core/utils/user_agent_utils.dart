@@ -1,7 +1,7 @@
 /// User agents for the desktop version of a site.
 ///
 /// Chrome on Android sends `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36
-/// (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36` when a desktop site
+/// (KHTML, like Gecko) Chrome/MAJOR.0.0.0 Safari/537.36` when a desktop site
 /// is requested: the platform and device are fixed, the minor version is
 /// zeros (user-agent reduction). This builds the same string from the web
 /// view's own, taking only the major Chrome version from it.
