@@ -17,6 +17,8 @@ import '../widgets/browser/browser_nav_bar.dart';
 import '../widgets/browser/new_tab_page.dart';
 import '../widgets/browser/page_progress_bar.dart';
 import '../widgets/browser/shield_button.dart';
+import '../widgets/browser/https_interstitial.dart';
+import '../widgets/browser/open_in_system_browser_banner.dart';
 import '../widgets/browser/site_settings_sheet.dart';
 import '../widgets/browser/tab_count_button.dart';
 import '../widgets/browser/view_mode_toggle.dart';
@@ -229,6 +231,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   isLoading: runtime.isLoading,
                 ),
                 PersistenceWarningBanner(guard: deps.persistenceGuard),
+                if (state.suggestionOf(tab.id) case final UseSystemBrowser s)
+                  OpenInSystemBrowserBanner(
+                    host: s.uri.host,
+                    onOpen: () {
+                      unawaited(deps.launcher.openInSystemBrowser(s.uri));
+                      deps.tabs.dismissSuggestion(tab.id);
+                    },
+                    onDismiss: () => deps.tabs.dismissSuggestion(tab.id),
+                  ),
               ],
             ),
             body: _PageArea(
@@ -299,7 +310,25 @@ class _PageArea extends StatelessWidget {
               ),
             ),
         if (tab.isBlank) Positioned.fill(child: NewTabPage()),
-        if (runtime.error != null)
+        if (state.suggestionOf(tab.id) case final HttpsUnavailable s)
+          Positioned.fill(
+            child: HttpsInterstitial(
+              kind: InterstitialKind.httpsUnavailable,
+              host: s.httpUri.host,
+              onGoBack: () {
+                deps.tabs.dismissSuggestion(tab.id);
+                if (runtime.canGoBack) {
+                  deps.tabs.goBack();
+                }
+              },
+              onContinue: () {
+                deps.urlPolicy.allowHttp(s.httpUri.host);
+                deps.tabs.dismissSuggestion(tab.id);
+                deps.tabs.navigate(s.httpUri.toString());
+              },
+            ),
+          )
+        else if (runtime.error != null)
           Positioned.fill(
             child: ColoredBox(
               color: theme.palette.bgPrimary,

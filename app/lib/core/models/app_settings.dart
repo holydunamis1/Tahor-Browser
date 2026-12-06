@@ -29,6 +29,7 @@ class AppSettings {
     this.startupMode = StartupMode.continueSession,
     this.adblockEnabled = true,
     this.blocklistAutoUpdate = false,
+    this.httpsOnly = true,
   });
 
   /// The version written into every saved value.
@@ -51,6 +52,10 @@ class AppSettings {
   /// turns it on.
   final bool blocklistAutoUpdate;
 
+  /// Open the secure version of a site, and warn when there is none. On by
+  /// default; a value saved before this setting existed reads as on.
+  final bool httpsOnly;
+
   /// Reads a saved value. Never throws: anything unusable becomes a default.
   factory AppSettings.fromJson(Map<String, Object?> json) {
     final Object? mode = json['themeMode'];
@@ -59,6 +64,7 @@ class AppSettings {
     final Object? startup = json['startupMode'];
     final Object? adblock = json['adblockEnabled'];
     final Object? auto = json['blocklistAutoUpdate'];
+    final Object? httpsOnly = json['httpsOnly'];
     return AppSettings(
       themeMode: mode is String
           ? (AppThemeMode.values.asNameMap()[mode] ?? AppThemeMode.system)
@@ -73,6 +79,7 @@ class AppSettings {
           : StartupMode.continueSession,
       adblockEnabled: adblock is bool ? adblock : true,
       blocklistAutoUpdate: auto is bool ? auto : false,
+      httpsOnly: httpsOnly is bool ? httpsOnly : true,
     );
   }
 
@@ -90,6 +97,7 @@ class AppSettings {
     'startupMode': startupMode.name,
     'adblockEnabled': adblockEnabled,
     'blocklistAutoUpdate': blocklistAutoUpdate,
+    'httpsOnly': httpsOnly,
   };
 
   /// A copy with changes. Pass `localeCode: null` to go back to the phone's
@@ -101,6 +109,7 @@ class AppSettings {
     StartupMode? startupMode,
     bool? adblockEnabled,
     bool? blocklistAutoUpdate,
+    bool? httpsOnly,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -111,6 +120,7 @@ class AppSettings {
       startupMode: startupMode ?? this.startupMode,
       adblockEnabled: adblockEnabled ?? this.adblockEnabled,
       blocklistAutoUpdate: blocklistAutoUpdate ?? this.blocklistAutoUpdate,
+      httpsOnly: httpsOnly ?? this.httpsOnly,
     );
   }
 
@@ -122,7 +132,8 @@ class AppSettings {
       other.localeCode == localeCode &&
       other.startupMode == startupMode &&
       other.adblockEnabled == adblockEnabled &&
-      other.blocklistAutoUpdate == blocklistAutoUpdate;
+      other.blocklistAutoUpdate == blocklistAutoUpdate &&
+      other.httpsOnly == httpsOnly;
 
   @override
   int get hashCode => Object.hash(
@@ -132,6 +143,7 @@ class AppSettings {
     startupMode,
     adblockEnabled,
     blocklistAutoUpdate,
+    httpsOnly,
   );
 
   @override

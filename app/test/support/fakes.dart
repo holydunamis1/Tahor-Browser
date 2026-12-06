@@ -131,6 +131,20 @@ class FakeBrowserEngine implements BrowserEngine {
   /// How many times [setContentRules] was called.
   int contentRulesCalls = 0;
 
+  /// The resolver last given to [setSiteBehaviorResolver].
+  SiteBehaviorResolver? siteBehaviorResolver;
+
+  @override
+  void setSiteBehaviorResolver(SiteBehaviorResolver? resolver) =>
+      siteBehaviorResolver = resolver;
+
+  /// The tabs [refreshSiteBehavior] was asked about, in order. Kept apart from
+  /// [calls] because a settings change makes the app ask on its own.
+  final List<String> refreshed = <String>[];
+
+  @override
+  Future<void> refreshSiteBehavior(String tabId) async => refreshed.add(tabId);
+
   /// The page script provider last given to [setPageScripts].
   PageScriptProvider? pageScripts;
 

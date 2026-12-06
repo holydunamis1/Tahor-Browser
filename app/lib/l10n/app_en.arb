@@ -629,5 +629,13 @@
   "viewModeDesktop": "Desktop site",
   "@viewModeDesktop": {
     "description": "Spoken state of the view mode control."
+  },
+  "settingsHttpsOnly": "HTTPS-only mode",
+  "@settingsHttpsOnly": {
+    "description": "Switch that opens the secure version of sites."
+  },
+  "settingsHttpsOnlyHint": "Opens the secure version of sites and warns when there is none",
+  "@settingsHttpsOnlyHint": {
+    "description": "Hint under the HTTPS-only switch."
   }
 }

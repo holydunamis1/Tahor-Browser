@@ -21,4 +21,16 @@ class IosBrowserEngine extends InAppWebViewEngineBase {
     settings.allowsPictureInPictureMediaPlayback = true;
     settings.allowsAirPlayForMediaPlayback = true;
   }
+
+  /// WebKit's desktop content mode sets the user agent and the layout
+  /// together, for each navigation.
+  @override
+  Future<void> configureDesktop(
+    InAppWebViewSettings settings,
+    bool desktop,
+  ) async {
+    settings.preferredContentMode = desktop
+        ? UserPreferredContentMode.DESKTOP
+        : UserPreferredContentMode.MOBILE;
+  }
 }

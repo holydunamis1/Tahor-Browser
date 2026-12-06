@@ -123,6 +123,20 @@ final class FaviconChanged extends TabEvent {
   final String? faviconUrl;
 }
 
+/// The server answered a page request with an error status (a 4xx or 5xx).
+final class HttpErrorReceived extends TabEvent {
+  const HttpErrorReceived(
+    super.tabId, {
+    required this.url,
+    required this.statusCode,
+    required this.isMainFrame,
+  });
+
+  final Uri url;
+  final int statusCode;
+  final bool isMainFrame;
+}
+
 final class NavigationStateChanged extends TabEvent {
   const NavigationStateChanged(
     super.tabId, {
@@ -161,6 +175,31 @@ class ContentRules {
 
   bool get isEmpty => entries.isEmpty;
 }
+
+/// What can differ for one site in a web view.
+@immutable
+class SiteBehavior {
+  const SiteBehavior({this.javaScript = true, this.desktop = false});
+
+  /// False turns JavaScript off for the site.
+  final bool javaScript;
+
+  /// True asks for the desktop version of the site.
+  final bool desktop;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SiteBehavior &&
+      other.javaScript == javaScript &&
+      other.desktop == desktop;
+
+  @override
+  int get hashCode => Object.hash(javaScript, desktop);
+}
+
+/// How a site is to be treated, asked for an address before it loads.
+/// Must be fast and must not throw.
+typedef SiteBehaviorResolver = SiteBehavior Function(Uri url);
 
 /// JavaScript to run in a page as it starts and again when it has loaded,
 /// chosen by the page's address. Null or empty means nothing to run. Must be
@@ -217,4 +256,12 @@ abstract interface class BrowserEngine {
 
   /// Sets what runs in each page as it starts and loads (element hiding).
   void setPageScripts(PageScriptProvider? provider);
+
+  /// Sets how each site is treated. The engine applies the answer for an
+  /// address before the address loads, in every tab.
+  void setSiteBehaviorResolver(SiteBehaviorResolver? resolver);
+
+  /// Asks again how the address showing in [tabId] is to be treated, and
+  /// reloads the page if the answer changed.
+  Future<void> refreshSiteBehavior(String tabId);
 }

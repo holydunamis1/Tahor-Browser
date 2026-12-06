@@ -3,7 +3,7 @@ import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/services/url_policy_service.dart';
 
 void main() {
-  const UrlPolicyService service = UrlPolicyService();
+  final UrlPolicyService service = UrlPolicyService();
 
   NavigationDecision decide(
     String url, {
@@ -119,5 +119,255 @@ void main() {
           UrlPolicyService.appSchemes.length +
           UrlPolicyService.blockedSchemes.length,
     );
+  });
+
+  group('HTTPS-only mode', () {
+    DateTime now = DateTime(2026, 12, 1, 12);
+    bool on = true;
+    late UrlPolicyService policy;
+
+    NavigationRequest req(
+      String url, {
+      String tab = 't1',
+      bool main = true,
+      bool gesture = true,
+    }) => NavigationRequest(
+      tabId: tab,
+      uri: Uri.parse(url),
+      isMainFrame: main,
+      hasGesture: gesture,
+    );
+
+    setUp(() {
+      now = DateTime(2026, 12, 1, 12);
+      on = true;
+      policy = UrlPolicyService(httpsOnly: () => on, clock: () => now);
+    });
+
+    test('an http page is replaced by its https version', () {
+      final NavigationDecision d = policy.decide(
+        req('http://example.com/a?b=1'),
+      );
+      expect(d, isA<RedirectNavigation>());
+      expect(
+        (d as RedirectNavigation).uri,
+        Uri.parse('https://example.com/a?b=1'),
+      );
+    });
+
+    test('a redirect nobody tapped is upgraded too', () {
+      expect(
+        policy.decide(req('http://example.com/', gesture: false)),
+        isA<RedirectNavigation>(),
+      );
+    });
+
+    test('an https page and a frame or image on http are left alone', () {
+      expect(
+        policy.decide(req('https://example.com/')),
+        isA<AllowNavigation>(),
+      );
+      expect(
+        policy.decide(req('http://example.com/x.png', main: false)),
+        isA<AllowNavigation>(),
+      );
+    });
+
+    test('off, nothing is upgraded', () {
+      on = false;
+      expect(policy.decide(req('http://example.com/')), isA<AllowNavigation>());
+    });
+
+    test('the setting is read at each decision', () {
+      on = false;
+      expect(policy.decide(req('http://a.com/')), isA<AllowNavigation>());
+      on = true;
+      expect(policy.decide(req('http://b.com/')), isA<RedirectNavigation>());
+    });
+
+    test('addresses that cannot have a certificate are never upgraded', () {
+      for (final String url in <String>[
+        'http://localhost/',
+        'http://localhost:8080/x',
+        'http://app.localhost/',
+        'http://127.0.0.1:3000/',
+        'http://192.168.1.20/',
+        'http://10.0.0.5/admin',
+        'http://printer.local/',
+        'http://intranet/',
+        'http://[::1]:8080/',
+      ]) {
+        expect(policy.decide(req(url)), isA<AllowNavigation>(), reason: url);
+      }
+    });
+
+    test('a host the person allowed loads over http', () {
+      policy.allowHttp('Example.com');
+      expect(policy.httpAllowed('example.com'), isTrue);
+      expect(policy.decide(req('http://example.com/')), isA<AllowNavigation>());
+      expect(
+        policy.decide(req('http://other.com/')),
+        isA<RedirectNavigation>(),
+      );
+    });
+
+    test(
+      'a secure version that sends us back to http is not upgraded in a loop',
+      () {
+        expect(
+          policy.decide(req('http://example.com/')),
+          isA<RedirectNavigation>(),
+        );
+        now = now.add(const Duration(seconds: 1));
+        expect(
+          policy.decide(req('http://example.com/')),
+          isA<AllowNavigation>(),
+        );
+      },
+    );
+
+    test('later, the same host is upgraded again', () {
+      policy.decide(req('http://example.com/'));
+      now = now.add(
+        UrlPolicyService.upgradeLoopWindow + const Duration(seconds: 1),
+      );
+      expect(
+        policy.decide(req('http://example.com/')),
+        isA<RedirectNavigation>(),
+      );
+    });
+
+    test('the loop guard is per tab', () {
+      policy.decide(req('http://example.com/', tab: 'a'));
+      expect(
+        policy.decide(req('http://example.com/', tab: 'b')),
+        isA<RedirectNavigation>(),
+      );
+    });
+
+    test('the upgraded address is handed back once', () {
+      policy.decide(req('http://example.com/page'));
+      expect(
+        policy.takePendingUpgrade('t1'),
+        Uri.parse('http://example.com/page'),
+      );
+      expect(policy.takePendingUpgrade('t1'), isNull);
+    });
+
+    test('nothing is pending where nothing was upgraded', () {
+      expect(policy.takePendingUpgrade('t1'), isNull);
+      policy.decide(req('https://example.com/'));
+      expect(policy.takePendingUpgrade('t1'), isNull);
+    });
+
+    test('pending upgrades are kept per tab', () {
+      policy.decide(req('http://a.com/', tab: 'a'));
+      policy.decide(req('http://b.com/', tab: 'b'));
+      expect(policy.takePendingUpgrade('a'), Uri.parse('http://a.com/'));
+      expect(policy.takePendingUpgrade('b'), Uri.parse('http://b.com/'));
+    });
+  });
+
+  group('httpsVersion', () {
+    test('keeps path, query and fragment', () {
+      expect(
+        UrlPolicyService.httpsVersion(
+          Uri.parse('http://example.com/a/b?c=d#e'),
+        ),
+        Uri.parse('https://example.com/a/b?c=d#e'),
+      );
+    });
+
+    test('drops port 80 and keeps any other port', () {
+      expect(
+        UrlPolicyService.httpsVersion(Uri.parse('http://example.com:80/x')),
+        Uri.parse('https://example.com/x'),
+      );
+      expect(
+        UrlPolicyService.httpsVersion(Uri.parse('http://example.com:8080/x')),
+        Uri.parse('https://example.com:8080/x'),
+      );
+    });
+
+    test('keeps user info', () {
+      expect(
+        UrlPolicyService.httpsVersion(Uri.parse('http://u:p@example.com:80/x')),
+        Uri.parse('https://u:p@example.com/x'),
+      );
+    });
+
+    test('a bare host', () {
+      expect(
+        UrlPolicyService.httpsVersion(Uri.parse('http://example.com')),
+        Uri.parse('https://example.com'),
+      );
+    });
+  });
+
+  group('sign-in pages that refuse embedded browsers', () {
+    test('Google\'s authorization pages are recognised', () {
+      for (final String url in <String>[
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=x',
+        'https://accounts.google.com/o/oauth2/auth',
+        'https://accounts.google.com/signin/oauth/consent',
+      ]) {
+        expect(UrlPolicyService.needsSystemBrowser(Uri.parse(url)), isTrue);
+      }
+    });
+
+    test(
+      'other pages are not, including Google\'s own sign-in and look-alikes',
+      () {
+        for (final String url in <String>[
+          'https://accounts.google.com/ServiceLogin',
+          'https://www.google.com/search?q=oauth',
+          'https://accounts.google.com.evil.net/o/oauth2/auth',
+          'https://example.com/o/oauth2/auth',
+        ]) {
+          expect(UrlPolicyService.needsSystemBrowser(Uri.parse(url)), isFalse);
+        }
+      },
+    );
+
+    test('a 403 from Google\'s sign-in host is the block', () {
+      final Uri google = Uri.parse('https://accounts.google.com/x');
+      expect(UrlPolicyService.isEmbeddedBlock(google, 403), isTrue);
+      expect(UrlPolicyService.isEmbeddedBlock(google, 404), isFalse);
+      expect(
+        UrlPolicyService.isEmbeddedBlock(
+          Uri.parse('https://example.com/'),
+          403,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('PDF addresses', () {
+    test('are recognised by their extension, in any case', () {
+      expect(
+        UrlPolicyService.isPdfAddress(Uri.parse('https://a.com/x.pdf')),
+        isTrue,
+      );
+      expect(
+        UrlPolicyService.isPdfAddress(Uri.parse('https://a.com/X.PDF?dl=1')),
+        isTrue,
+      );
+    });
+
+    test('a page that only mentions pdf is not one', () {
+      expect(
+        UrlPolicyService.isPdfAddress(Uri.parse('https://a.com/pdf')),
+        isFalse,
+      );
+      expect(
+        UrlPolicyService.isPdfAddress(Uri.parse('https://a.com/x.pdf.html')),
+        isFalse,
+      );
+      expect(
+        UrlPolicyService.isPdfAddress(Uri.parse('https://a.com/?f=x.pdf')),
+        isFalse,
+      );
+    });
   });
 }

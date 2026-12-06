@@ -63,6 +63,42 @@ class TabRuntime {
       Object.hash(progress, isLoading, canGoBack, canGoForward, error);
 }
 
+/// Something the browser offers about the page in a tab.
+@immutable
+sealed class TabSuggestion {
+  const TabSuggestion();
+}
+
+/// The secure version of an address would not load. [httpUri] is the address
+/// that was typed or tapped; the person may continue over plain HTTP.
+final class HttpsUnavailable extends TabSuggestion {
+  const HttpsUnavailable(this.httpUri);
+
+  final Uri httpUri;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HttpsUnavailable && other.httpUri == httpUri;
+
+  @override
+  int get hashCode => Object.hash(HttpsUnavailable, httpUri);
+}
+
+/// The site refuses embedded web views (Google's sign-in): the person may
+/// open [uri] in the system browser.
+final class UseSystemBrowser extends TabSuggestion {
+  const UseSystemBrowser(this.uri);
+
+  final Uri uri;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UseSystemBrowser && other.uri == uri;
+
+  @override
+  int get hashCode => Object.hash(UseSystemBrowser, uri);
+}
+
 /// The open tabs, which one is showing, and what each is doing.
 @immutable
 class TabsState {
@@ -71,6 +107,7 @@ class TabsState {
     required this.activeIndex,
     this.runtime = const <String, TabRuntime>{},
     this.live = const <String>[],
+    this.suggestions = const <String, TabSuggestion>{},
   });
 
   final List<TabModel> tabs;
@@ -81,6 +118,11 @@ class TabsState {
   /// rest are hibernated: saved to disk and released.
   final List<String> live;
 
+  /// What the browser offers about the page in each tab, if anything.
+  final Map<String, TabSuggestion> suggestions;
+
+  TabSuggestion? suggestionOf(String tabId) => suggestions[tabId];
+
   bool isLive(String tabId) => live.contains(tabId);
 
   TabsState copyWith({
@@ -88,11 +130,13 @@ class TabsState {
     int? activeIndex,
     Map<String, TabRuntime>? runtime,
     List<String>? live,
+    Map<String, TabSuggestion>? suggestions,
   }) => TabsState(
     tabs: tabs ?? this.tabs,
     activeIndex: activeIndex ?? this.activeIndex,
     runtime: runtime ?? this.runtime,
     live: live ?? this.live,
+    suggestions: suggestions ?? this.suggestions,
   );
 
   TabModel get activeTab => tabs[activeIndex];
@@ -107,7 +151,8 @@ class TabsState {
       other.activeIndex == activeIndex &&
       listEquals(other.tabs, tabs) &&
       listEquals(other.live, live) &&
-      mapEquals(other.runtime, runtime);
+      mapEquals(other.runtime, runtime) &&
+      mapEquals(other.suggestions, suggestions);
 
   @override
   int get hashCode => Object.hash(
@@ -115,6 +160,7 @@ class TabsState {
     Object.hashAll(tabs),
     Object.hashAll(live),
     Object.hashAll(runtime.entries.map((e) => Object.hash(e.key, e.value))),
+    Object.hashAll(suggestions.entries.map((e) => Object.hash(e.key, e.value))),
   );
 }
 
@@ -128,6 +174,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
     required this._engine,
     required this._searchEngine,
     TabIdGenerator? idGenerator,
+    this._takePendingUpgrade,
+    this._needsSystemBrowser,
+    this._isEmbeddedBlock,
   }) : _newId = idGenerator ?? _sequentialIds(),
        super(const TabsState(tabs: <TabModel>[], activeIndex: 0)) {
     final TabModel first = TabModel(id: _newId());
@@ -141,6 +190,13 @@ class TabsProvider extends ValueNotifier<TabsState> {
   final BrowserEngine _engine;
   final SearchEngine Function() _searchEngine;
   final TabIdGenerator _newId;
+  final Uri? Function(String tabId)? _takePendingUpgrade;
+  final bool Function(Uri url)? _needsSystemBrowser;
+  final bool Function(Uri url, int status)? _isEmbeddedBlock;
+
+  /// Hosts whose "open in the system browser" offer was dismissed, for this
+  /// session.
+  final Set<String> _dismissedHosts = <String>{};
 
   /// Tabs closed this session, newest last, for Reopen closed tab. Private
   /// tabs are never kept.
@@ -398,6 +454,13 @@ class TabsProvider extends ValueNotifier<TabsState> {
           runtime: (TabRuntime r) =>
               r.copyWith(isLoading: true, progress: 0, error: null),
         );
+        _suggest(
+          event.tabId,
+          (_needsSystemBrowser?.call(url) ?? false) &&
+                  !_dismissedHosts.contains(url.host.toLowerCase())
+              ? UseSystemBrowser(url)
+              : null,
+        );
       case ProgressChanged(:final double progress):
         _apply(
           event.tabId,
@@ -405,6 +468,8 @@ class TabsProvider extends ValueNotifier<TabsState> {
               r.copyWith(progress: progress.clamp(0.0, 1.0).toDouble()),
         );
       case PageFinished(:final Uri url):
+        // The secure version loaded: forget that it was an upgrade.
+        _takePendingUpgrade?.call(event.tabId);
         _apply(
           event.tabId,
           tab: (TabModel t) => t.copyWith(url: url.toString()),
@@ -437,8 +502,52 @@ class TabsProvider extends ValueNotifier<TabsState> {
             runtime: (TabRuntime r) =>
                 r.copyWith(isLoading: false, error: error),
           );
+          final Uri? upgraded = _takePendingUpgrade?.call(event.tabId);
+          // With no network at all the secure version is not the problem.
+          if (upgraded != null && error.code != 'network.offline') {
+            _suggest(event.tabId, HttpsUnavailable(upgraded));
+          }
+        }
+      case HttpErrorReceived(
+        :final Uri url,
+        :final int statusCode,
+        :final bool isMainFrame,
+      ):
+        if (isMainFrame &&
+            (_isEmbeddedBlock?.call(url, statusCode) ?? false) &&
+            !_dismissedHosts.contains(url.host.toLowerCase())) {
+          _suggest(event.tabId, UseSystemBrowser(url));
         }
     }
+  }
+
+  /// Sets or clears what is offered about the page in [tabId].
+  void _suggest(String tabId, TabSuggestion? suggestion) {
+    if (!value.tabs.any((TabModel t) => t.id == tabId)) {
+      return;
+    }
+    if (value.suggestions[tabId] == suggestion) {
+      return;
+    }
+    final Map<String, TabSuggestion> next = <String, TabSuggestion>{
+      ...value.suggestions,
+    };
+    if (suggestion == null) {
+      next.remove(tabId);
+    } else {
+      next[tabId] = suggestion;
+    }
+    value = value.copyWith(suggestions: next);
+  }
+
+  /// The person closed the offer in [tabId]. An offer to use the system
+  /// browser is not made again for that site in this session.
+  void dismissSuggestion(String tabId) {
+    final TabSuggestion? current = value.suggestions[tabId];
+    if (current is UseSystemBrowser) {
+      _dismissedHosts.add(current.uri.host.toLowerCase());
+    }
+    _suggest(tabId, null);
   }
 
   /// Changes one tab and its runtime state in a single notification.
