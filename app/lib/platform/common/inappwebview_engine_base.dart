@@ -196,7 +196,12 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       // is set up when its page starts (see _ensureBehavior).
       final bool js = _wanted(first).javaScript;
       settings.javaScriptEnabled = js;
-      _appliedBehavior[config.tabId] = SiteBehavior(javaScript: js);
+      // Only the first time: this runs on every rebuild of the tab, and the
+      // record must say what the live view is set up for, not be reset.
+      _appliedBehavior.putIfAbsent(
+        config.tabId,
+        () => SiteBehavior(javaScript: js),
+      );
     }
     configureSettings(settings, config);
     return settings;
