@@ -40,13 +40,21 @@ abstract final class Fixtures {
   );
 
   /// A page that reports, in its title, whether JavaScript ran, how wide the
-  /// layout is and whether the user agent says desktop. With JavaScript off
-  /// the title stays "Static".
+  /// layout is, whether the user agent says desktop, and its own query (so a
+  /// title left from an earlier page cannot be mistaken for this one's). It
+  /// measures shortly after the page has loaded, not while it is still being
+  /// parsed: the desktop viewport script corrects the layout width just after
+  /// the page's own viewport tag is read, so a script that measures during
+  /// parsing sees the width from before. With JavaScript off the title stays
+  /// "Static".
   static final String behaviorPage = page(
     'Static',
     body:
-        '<script>document.title = "js " + window.innerWidth + " " + '
-        'navigator.userAgent.includes("X11");</script>',
+        '<script>window.addEventListener("load", function () {'
+        'setTimeout(function () {'
+        'document.title = "js " + window.innerWidth + " " + '
+        'navigator.userAgent.includes("X11") + " " + (location.search || "-");'
+        '}, 300);});</script>',
   );
 
   static final Map<String, String> scripts = <String, String>{

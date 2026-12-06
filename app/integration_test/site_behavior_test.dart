@@ -28,9 +28,13 @@ void main() {
 
   setUp(() => LiveApp.resetStorage(platform));
 
-  /// The width and desktop flag the page reported, or null while the page has
-  /// not reported (JavaScript off, or still loading).
-  ({int width, bool desktop})? reported(TabsProvider tabs) {
+  /// What the page reported for the page with query [query] ("-" for none),
+  /// or null while it has not reported (JavaScript off, still loading, or a
+  /// title left from another page).
+  ({int width, bool desktop})? reported(
+    TabsProvider tabs, [
+    String query = '-',
+  ]) {
     final String? title = tabs.activeTab.title;
     if (title == null ||
         !title.startsWith('js ') ||
@@ -38,6 +42,9 @@ void main() {
       return null;
     }
     final List<String> parts = title.split(' ');
+    if (parts.length != 4 || parts[3] != query) {
+      return null;
+    }
     return (width: int.parse(parts[1]), desktop: parts[2] == 'true');
   }
 
@@ -107,18 +114,18 @@ void main() {
       tabs.navigate(server.uri('/behavior?again=1').toString());
       await pumpUntil(
         tester,
-        () => reported(tabs)?.desktop == true,
+        () => reported(tabs, '?again=1')?.desktop == true,
         what: 'the next page to be desktop at once',
       );
-      expect(reported(tabs)!.width, inInclusiveRange(900, 1100));
+      expect(reported(tabs, '?again=1')!.width, inInclusiveRange(900, 1100));
 
       await setSite(app, (SiteSetting s) => s.copyWith(desktopMode: false));
       await pumpUntil(
         tester,
-        () => reported(tabs)?.desktop == false,
+        () => reported(tabs, '?again=1')?.desktop == false,
         what: 'the page to reload as mobile',
       );
-      expect(reported(tabs)!.width, lessThan(700));
+      expect(reported(tabs, '?again=1')!.width, lessThan(700));
     } finally {
       await setSite(app, (SiteSetting s) => s.copyWith(desktopMode: false));
     }
