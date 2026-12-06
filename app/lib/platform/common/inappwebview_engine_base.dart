@@ -118,6 +118,11 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   final Map<String, InAppWebViewController> _controllers =
       <String, InAppWebViewController>{};
   NavigationPolicy? _policy;
+  SiteBehaviorResolver? _siteBehavior;
+
+  /// What each tab's view is set up for right now.
+  final Map<String, SiteBehavior> _appliedBehavior = <String, SiteBehavior>{};
+  String? _defaultUserAgent;
   List<ContentBlocker> _blockers = const <ContentBlocker>[];
   PageScriptProvider? _pageScripts;
 
@@ -130,6 +135,24 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
 
   @override
   bool get appliesContentRules => applyContentRules;
+
+  /// Sets [settings] for the mobile or desktop version of a site. Android
+  /// changes the user agent; iPhone asks WebKit for the desktop content mode.
+  @protected
+  Future<void> configureDesktop(
+    InAppWebViewSettings settings,
+    bool desktop,
+  ) async {}
+
+  /// JavaScript added at document start while the desktop version is chosen,
+  /// or null when the platform needs none.
+  @protected
+  String? get desktopScript => null;
+
+  /// The web view's own user agent, asked for once.
+  @protected
+  Future<String> defaultUserAgent() async =>
+      _defaultUserAgent ??= await InAppWebViewController.getDefaultUserAgent();
 
   /// Platform-specific changes to the settings of a tab.
   @protected
@@ -166,6 +189,15 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
     if (applyContentRules && _blockers.isNotEmpty) {
       settings.contentBlockers = _blockers;
     }
+    final Uri? first = config.initialUrl;
+    if (first != null && _siteBehavior != null) {
+      // JavaScript can be right from the first byte. The desktop version
+      // needs the user agent asked for first, so a site remembered as desktop
+      // is set up when its page starts (see _ensureBehavior).
+      final bool js = _wanted(first).javaScript;
+      settings.javaScriptEnabled = js;
+      _appliedBehavior[config.tabId] = SiteBehavior(javaScript: js);
+    }
     configureSettings(settings, config);
     return settings;
   }
@@ -192,6 +224,10 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
     }
     switch (decision) {
       case AllowNavigation():
+        final InAppWebViewController? controller = _controllers[tabId];
+        if (controller != null && request.isMainFrame) {
+          await _prepare(tabId, controller, request.uri);
+        }
       case BlockNavigation():
         break;
       case OpenExternally(:final Uri uri):
@@ -199,6 +235,7 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       case RedirectNavigation(:final Uri uri):
         final InAppWebViewController? controller = _controllers[tabId];
         if (controller != null) {
+          await _prepare(tabId, controller, uri);
           unawaited(
             controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(uri))),
           );
@@ -220,6 +257,100 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
         urlRequest: URLRequest(url: WebUri.uri(fallback)),
       );
     }
+  }
+
+  @override
+  void setSiteBehaviorResolver(SiteBehaviorResolver? resolver) =>
+      _siteBehavior = resolver;
+
+  SiteBehavior _wanted(Uri uri) {
+    try {
+      return _siteBehavior?.call(uri) ?? const SiteBehavior();
+    } on Exception {
+      return const SiteBehavior();
+    }
+  }
+
+  /// Sets [controller] up as [uri] is to be treated. True when that changed
+  /// something. Never throws: a view that cannot be changed loads as it is.
+  Future<bool> _prepare(
+    String tabId,
+    InAppWebViewController controller,
+    Uri uri,
+  ) async {
+    if (_siteBehavior == null) {
+      return false;
+    }
+    final SiteBehavior want = _wanted(uri);
+    final SiteBehavior have = _appliedBehavior[tabId] ?? const SiteBehavior();
+    if (want == have) {
+      return false;
+    }
+    try {
+      final InAppWebViewSettings? current = await controller.getSettings();
+      if (current == null) {
+        return false;
+      }
+      current.javaScriptEnabled = want.javaScript;
+      if (want.desktop != have.desktop) {
+        await configureDesktop(current, want.desktop);
+      }
+      await controller.setSettings(settings: current);
+      if (want.desktop != have.desktop) {
+        await _syncDesktopScript(controller, want.desktop);
+      }
+      _appliedBehavior[tabId] = want;
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<void> _syncDesktopScript(
+    InAppWebViewController controller,
+    bool desktop,
+  ) async {
+    final String? source = desktopScript;
+    if (source == null) {
+      return;
+    }
+    await controller.removeUserScriptsByGroupName(groupName: _desktopGroup);
+    if (desktop) {
+      await controller.addUserScript(
+        userScript: UserScript(
+          groupName: _desktopGroup,
+          source: source,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      );
+    }
+  }
+
+  static const String _desktopGroup = 'tahor-desktop';
+
+  /// A page started that the view is not set up for (back or forward to
+  /// another site, a redirect): set it up and load the page again.
+  Future<void> _ensureBehavior(
+    String tabId,
+    InAppWebViewController controller,
+    Uri uri,
+  ) async {
+    if (await _prepare(tabId, controller, uri)) {
+      await controller.reload();
+    }
+  }
+
+  @override
+  Future<void> refreshSiteBehavior(String tabId) async {
+    final InAppWebViewController? controller = _controllers[tabId];
+    if (controller == null) {
+      return;
+    }
+    final Uri? uri = (await controller.getUrl())?.uriValue;
+    if (uri == null) {
+      return;
+    }
+    await _ensureBehavior(tabId, controller, uri);
   }
 
   @override
@@ -280,11 +411,46 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
     );
   }
 
+  /// [uri] as the policy wants it loaded: upgraded to https when it says so,
+  /// null when it must not load at all. A policy that throws changes nothing.
+  Uri? _addressAfterPolicy(String tabId, Uri uri) {
+    final NavigationPolicy? policy = _policy;
+    if (policy == null) {
+      return uri;
+    }
+    try {
+      final NavigationDecision decision = policy(
+        NavigationRequest(
+          tabId: tabId,
+          uri: uri,
+          isMainFrame: true,
+          hasGesture: true,
+        ),
+      );
+      return switch (decision) {
+        BlockNavigation() => null,
+        RedirectNavigation(uri: final Uri redirected) => redirected,
+        AllowNavigation() || OpenExternally() => uri,
+      };
+    } on Exception {
+      return uri;
+    }
+  }
+
   @override
   Future<void> load(String tabId, Uri uri) async {
-    await _controllers[tabId]?.loadUrl(
-      urlRequest: URLRequest(url: WebUri.uri(uri)),
-    );
+    final InAppWebViewController? controller = _controllers[tabId];
+    if (controller == null) {
+      return;
+    }
+    // A typed address does not pass through shouldOverrideUrlLoading, so the
+    // policy is asked here.
+    final Uri? target = _addressAfterPolicy(tabId, uri);
+    if (target == null) {
+      return;
+    }
+    await _prepare(tabId, controller, target);
+    await controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(target)));
   }
 
   @override
@@ -303,6 +469,7 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   @override
   Future<void> dispose(String tabId) async {
     _controllers.remove(tabId);
+    _appliedBehavior.remove(tabId);
   }
 
   @override
@@ -378,6 +545,12 @@ class _WebTabState extends State<_WebTab> {
     }
   }
 
+  /// The address the view first loads, after the policy (an http address
+  /// is upgraded). Worked out once, because asking the policy has effects.
+  late final Uri? _initialAddress = widget.config.initialUrl == null
+      ? null
+      : widget.engine._addressAfterPolicy(_tabId, widget.config.initialUrl!);
+
   String get _tabId => widget.config.tabId;
 
   @override
@@ -398,6 +571,7 @@ class _WebTabState extends State<_WebTab> {
     final InAppWebViewController? mine = _controller;
     if (mine != null && identical(widget.engine._controllers[_tabId], mine)) {
       widget.engine._controllers.remove(_tabId);
+      widget.engine._appliedBehavior.remove(_tabId);
     }
     super.dispose();
   }
@@ -408,6 +582,10 @@ class _WebTabState extends State<_WebTab> {
     InAppWebViewController controller,
     Uint8List state,
   ) async {
+    final Uri? first = widget.config.initialUrl;
+    if (first != null) {
+      await widget.engine._prepare(_tabId, controller, first);
+    }
     bool restored = false;
     try {
       restored = await controller.restoreState(state);
@@ -418,7 +596,7 @@ class _WebTabState extends State<_WebTab> {
       _scrollAfterLoad = null;
       return;
     }
-    final Uri? url = widget.config.initialUrl;
+    final Uri? url = _initialAddress;
     if (url != null) {
       _scrollAfterLoad = widget.config.restoreScrollY > 0
           ? widget.config.restoreScrollY
@@ -463,7 +641,7 @@ class _WebTabState extends State<_WebTab> {
 
   @override
   Widget build(BuildContext context) {
-    final Uri? initial = widget.config.initialUrl;
+    final Uri? initial = _initialAddress;
     final Uint8List? saved = widget.config.restoredState;
     return InAppWebView(
       // With saved state the view is restored once it exists; loading the
@@ -483,6 +661,9 @@ class _WebTabState extends State<_WebTab> {
       onLoadStart: (InAppWebViewController controller, WebUri? url) {
         if (url != null) {
           widget.sink(PageStarted(_tabId, url));
+          unawaited(
+            widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
+          );
         }
         unawaited(widget.engine._runPageScript(controller, url));
       },
@@ -523,6 +704,25 @@ class _WebTabState extends State<_WebTab> {
         InAppWebViewController controller,
         NavigationAction action,
       ) => widget.engine.decide(_tabId, action),
+      onReceivedHttpError:
+          (
+            InAppWebViewController controller,
+            WebResourceRequest request,
+            WebResourceResponse response,
+          ) {
+            final int? status = response.statusCode;
+            if (request.isForMainFrame != true || status == null) {
+              return;
+            }
+            widget.sink(
+              HttpErrorReceived(
+                _tabId,
+                url: request.url.uriValue,
+                statusCode: status,
+                isMainFrame: true,
+              ),
+            );
+          },
       onReceivedError:
           (
             InAppWebViewController controller,

@@ -14,6 +14,7 @@ import 'providers/site_settings_provider.dart';
 import 'providers/tabs_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/session_restore_service.dart';
+import 'services/url_policy_service.dart';
 import 'services/tab_lifecycle_service.dart';
 import 'services/thumbnail_cache.dart';
 import 'storage/persistence_guard.dart';
@@ -40,6 +41,7 @@ class AppDependencies {
     required this.siteSettings,
     required this.featureFlags,
     required this.adblock,
+    required this.urlPolicy,
   });
 
   final SettingsProvider settings;
@@ -57,6 +59,7 @@ class AppDependencies {
   final FeedbackProvider feedback;
   final BlocklistService blocklist;
   final SiteSettingsProvider siteSettings;
+  final UrlPolicyService urlPolicy;
   final FeatureFlagsProvider featureFlags;
   final AdblockProvider adblock;
 

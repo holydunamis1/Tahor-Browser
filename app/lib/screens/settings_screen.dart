@@ -10,6 +10,7 @@ import '../widgets/core/screen_nav_bar.dart';
 import '../widgets/core/section_header.dart';
 import '../widgets/icons/semantic_icons.dart';
 import '../widgets/settings/setting_choice_tile.dart';
+import '../widgets/settings/setting_switch.dart';
 import '../widgets/settings/setting_tile.dart';
 
 /// Settings. Other sections arrive with the batches that need them.
@@ -74,6 +75,13 @@ class SettingsScreen extends StatelessWidget {
                 glyph: AppIcons.shieldCheck,
                 onTap: () =>
                     Navigator.of(context).pushNamed<void>(RouteNames.adblock),
+              ),
+              SettingSwitch(
+                title: l10n.settingsHttpsOnly,
+                subtitle: l10n.settingsHttpsOnlyHint,
+                glyph: AppIcons.lock,
+                value: settings.httpsOnly,
+                onChanged: deps.settings.setHttpsOnly,
               ),
               SectionHeader(l10n.settingsSearch),
               SettingChoiceTile<String>(

@@ -39,6 +39,16 @@ abstract final class Fixtures {
     ).join(),
   );
 
+  /// A page that reports, in its title, whether JavaScript ran, how wide the
+  /// layout is and whether the user agent says desktop. With JavaScript off
+  /// the title stays "Static".
+  static final String behaviorPage = page(
+    'Static',
+    body:
+        '<script>document.title = "js " + window.innerWidth + " " + '
+        'navigator.userAgent.includes("X11");</script>',
+  );
+
   static final Map<String, String> scripts = <String, String>{
     '/ads/blocked.js': 'window.adLoaded=true;',
     '/ok.js': 'window.okLoaded=true;',
@@ -51,6 +61,7 @@ abstract final class Fixtures {
 
   static final Map<String, String> pages = <String, String>{
     '/adpage': adPage,
+    '/behavior': behaviorPage,
     '/a': page('Page A'),
     '/b': page('Page B'),
     '/tall1': tall('Tall 1'),

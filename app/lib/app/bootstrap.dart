@@ -20,6 +20,7 @@ import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
 import '../core/providers/theme_provider.dart';
 import '../core/services/adblock_engine_binding.dart';
+import '../core/services/site_behavior_binding.dart';
 import '../core/services/session_restore_service.dart';
 import '../core/services/settings_service.dart';
 import '../core/services/site_settings_service.dart';
@@ -62,11 +63,17 @@ Future<AppDependencies> bootstrap({
   );
   await settings.load();
 
+  final UrlPolicyService urlPolicy = UrlPolicyService(
+    httpsOnly: () => settings.value.httpsOnly,
+  );
   final TabsProvider tabs = TabsProvider(
     engine: services.engine,
     searchEngine: () => AppConstants.engineById(settings.value.searchEngineId),
+    takePendingUpgrade: urlPolicy.takePendingUpgrade,
+    needsSystemBrowser: UrlPolicyService.needsSystemBrowser,
+    isEmbeddedBlock: UrlPolicyService.isEmbeddedBlock,
   );
-  services.engine.setNavigationPolicy(const UrlPolicyService().decide);
+  services.engine.setNavigationPolicy(urlPolicy.decide);
 
   final ThumbnailCache thumbnails = ThumbnailCache(services.fileStore);
   // The database is opened here, by the first feature that needs it. If it
@@ -83,6 +90,12 @@ Future<AppDependencies> bootstrap({
   await siteService.load();
   final SiteSettingsProvider siteSettings = SiteSettingsProvider(
     service: siteService,
+    tabs: tabs,
+  );
+  // Listens to the site settings for the life of the app.
+  SiteBehaviorBinding(
+    engine: services.engine,
+    siteSettings: siteSettings,
     tabs: tabs,
   );
 
@@ -156,5 +169,6 @@ Future<AppDependencies> bootstrap({
     siteSettings: siteSettings,
     featureFlags: featureFlags,
     adblock: adblock,
+    urlPolicy: urlPolicy,
   );
 }

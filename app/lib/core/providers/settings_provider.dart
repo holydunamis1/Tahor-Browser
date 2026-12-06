@@ -35,6 +35,9 @@ class SettingsProvider extends ValueNotifier<AppSettings> {
   Future<void> setBlocklistAutoUpdate(bool enabled) =>
       _change((AppSettings s) => s.copyWith(blocklistAutoUpdate: enabled));
 
+  Future<void> setHttpsOnly(bool enabled) =>
+      _change((AppSettings s) => s.copyWith(httpsOnly: enabled));
+
   Future<void> setStartupMode(StartupMode mode) =>
       _change((AppSettings s) => s.copyWith(startupMode: mode));
 
