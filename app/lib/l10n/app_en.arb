@@ -286,6 +286,10 @@
   "@feedbackCopyFailed": {
     "description": "Shown when copying the page address failed."
   },
+  "feedbackPageRecovered": "Page reloaded after a problem",
+  "@feedbackPageRecovered": {
+    "description": "Shown after a page's web view stopped working and was rebuilt."
+  },
   "startPageTagline": "Fast, private browsing",
   "@startPageTagline": {
     "description": "Line under the name on the start page."

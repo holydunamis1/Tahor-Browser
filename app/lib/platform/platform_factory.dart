@@ -4,13 +4,19 @@ import '../core/contracts/external_launcher.dart';
 import '../core/contracts/file_store.dart';
 import '../core/contracts/http_client.dart';
 import '../core/contracts/key_value_store.dart';
+import '../core/contracts/fullscreen.dart';
 import '../core/contracts/local_database.dart';
+import '../core/contracts/pdf_viewer.dart';
+import '../core/contracts/permissions.dart';
 import '../core/contracts/share.dart';
 import 'android/android_browser_engine.dart';
 import 'android/android_external_launcher.dart';
 import 'common/http_client_adapter.dart';
 import 'common/io_file_store.dart';
+import 'common/fullscreen_adapter.dart';
 import 'common/package_info_app_info.dart';
+import 'common/pdfrx_pdf_renderer.dart';
+import 'common/permission_handler_permissions.dart';
 import 'common/share_plus_share.dart';
 import 'common/shared_prefs_key_value_store.dart';
 import 'common/sqflite_local_database.dart';
@@ -30,6 +36,9 @@ class PlatformServices {
     required this.fileStore,
     required this.httpClient,
     required this.appInfo,
+    required this.permissions,
+    required this.fullscreen,
+    required this.pdfRenderer,
   });
 
   final BrowserEngine engine;
@@ -40,6 +49,9 @@ class PlatformServices {
   final FileStore fileStore;
   final HttpClient httpClient;
   final AppInfo appInfo;
+  final Permissions permissions;
+  final FullscreenController fullscreen;
+  final PdfRenderer pdfRenderer;
 }
 
 /// Builds the platform services. Used by the app's start-up code only.
@@ -63,5 +75,8 @@ Future<PlatformServices> createPlatformServices(PlatformInfo info) async {
     fileStore: IoFileStore(),
     httpClient: HttpPackageClient(),
     appInfo: await PackageInfoAppInfo.load(),
+    permissions: const PermissionHandlerPermissions(),
+    fullscreen: SystemChromeFullscreen(),
+    pdfRenderer: const PdfrxPdfRenderer(),
   );
 }

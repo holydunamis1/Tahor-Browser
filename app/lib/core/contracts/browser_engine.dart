@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
 import '../error/error_taxonomy.dart';
+import 'engine_host.dart';
 import '../models/tab_model.dart';
 
 /// What a tab view is built from.
@@ -15,9 +16,14 @@ class TabViewConfig {
     this.viewMode = TabViewMode.mobile,
     this.restoredState,
     this.restoreScrollY = 0,
+    this.windowId,
   });
 
   final String tabId;
+
+  /// Set for a tab that is a window a page opened. The view is built as that
+  /// window and loads nothing itself.
+  final int? windowId;
 
   /// Loaded when the view appears; null for a blank tab.
   final Uri? initialUrl;
@@ -218,6 +224,11 @@ typedef TabEventSink = void Function(TabEvent event);
 abstract interface class BrowserEngine {
   /// Sets the policy asked before every navigation.
   void setNavigationPolicy(NavigationPolicy policy);
+
+  /// Sets who answers dialogs, permissions, new windows, certificate errors
+  /// and renderer loss. With none, the engine refuses all of them: dialogs
+  /// are dismissed, permissions denied, windows blocked.
+  void setHost(EngineHost? host);
 
   /// The widget that shows the tab. Events go to [sink].
   Widget buildTab(TabViewConfig config, TabEventSink sink);

@@ -20,6 +20,7 @@ import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
 import '../core/providers/theme_provider.dart';
 import '../core/services/adblock_engine_binding.dart';
+import '../core/services/engine_host_service.dart';
 import '../core/services/site_behavior_binding.dart';
 import '../core/services/session_restore_service.dart';
 import '../core/services/settings_service.dart';
@@ -138,6 +139,14 @@ Future<AppDependencies> bootstrap({
     thumbnails: thumbnails,
     guard: guard,
   );
+  final EngineHostService engineHost = EngineHostService(
+    tabs: tabs,
+    sites: siteSettings,
+    permissions: services.permissions,
+    fullscreen: services.fullscreen,
+    lifecycle: lifecycle,
+  );
+  services.engine.setHost(engineHost);
   final SessionRestoreService sessionRestore = SessionRestoreService(
     tabs: tabs,
     store: services.keyValueStore,
@@ -170,5 +179,8 @@ Future<AppDependencies> bootstrap({
     featureFlags: featureFlags,
     adblock: adblock,
     urlPolicy: urlPolicy,
+    engineHost: engineHost,
+    permissions: services.permissions,
+    pdfRenderer: services.pdfRenderer,
   );
 }

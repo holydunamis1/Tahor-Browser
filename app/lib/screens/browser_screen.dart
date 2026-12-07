@@ -5,15 +5,19 @@ import 'package:flutter/widgets.dart';
 import '../core/app_scope.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
+import '../core/models/js_dialog.dart';
+import '../core/models/permission_decision.dart';
 import '../core/models/site_setting.dart';
 import '../core/models/tab_model.dart';
 import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
+import '../core/services/engine_host_service.dart';
 import '../core/theme/theme_builder.dart';
 import '../l10n/l10n_extensions.dart';
 import '../widgets/browser/address_bar.dart';
 import '../widgets/browser/browser_menu_sheet.dart';
 import '../widgets/browser/browser_nav_bar.dart';
+import '../widgets/browser/js_alert_dialog.dart' as js_dialog;
 import '../widgets/browser/new_tab_page.dart';
 import '../widgets/browser/page_progress_bar.dart';
 import '../widgets/browser/shield_button.dart';
@@ -37,14 +41,73 @@ class BrowserScreen extends StatefulWidget {
   State<BrowserScreen> createState() => _BrowserScreenState();
 }
 
-class _BrowserScreenState extends State<BrowserScreen> {
+class _BrowserScreenState extends State<BrowserScreen>
+    implements HostPresenter {
   /// The address bar's focus, so the start page's search field can open it.
   final FocusNode _addressFocus = FocusNode(debugLabel: 'address-bar');
 
+  AppDependencies? _deps;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The web view asks the person through this screen while it shows.
+    final AppDependencies deps = AppScope.of(context);
+    if (!identical(deps, _deps)) {
+      _deps?.engineHost.detachPresenter(this);
+      _deps = deps;
+      deps.engineHost.attachPresenter(this);
+    }
+  }
+
   @override
   void dispose() {
+    final AppDependencies? deps = _deps;
+    if (deps != null) {
+      deps.engineHost.detachPresenter(this);
+      unawaited(deps.engineHost.releaseFullscreen());
+    }
     _addressFocus.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<JsDialogResult?> showJsDialog({
+    required JsDialogKind kind,
+    required String host,
+    required String message,
+    required String? defaultValue,
+    required bool offerPrevent,
+  }) async {
+    if (!mounted) {
+      return null;
+    }
+    return js_dialog.showJsDialog(
+      context: context,
+      kind: kind,
+      host: host,
+      message: message,
+      defaultValue: defaultValue,
+      offerPrevent: offerPrevent,
+    );
+  }
+
+  @override
+  Future<PermissionDecision?> askPermission({
+    required String host,
+    required SitePermissionKind kind,
+  }) async {
+    if (!mounted) {
+      return null;
+    }
+    return showPermissionPrompt(context: context, host: host, kind: kind);
+  }
+
+  @override
+  void pageRecovered() {
+    if (mounted) {
+      _deps?.feedback.show(context.l10n.feedbackPageRecovered);
+    }
   }
 
   /// Opens the tab list with a fresh preview of the page showing.
@@ -298,9 +361,15 @@ class _PageArea extends StatelessWidget {
       children: <Widget>[
         Positioned.fill(child: ColoredBox(color: theme.palette.bgPrimary)),
         for (final TabModel t in state.tabs)
-          if (state.isLive(t.id) && !t.isBlank)
+          // A window a page opened has no address yet but already has a view.
+          if (state.isLive(t.id) &&
+              (!t.isBlank || deps.tabs.hasPendingWindow(t.id)))
             Positioned.fill(
-              key: ValueKey<String>('page-${t.id}'),
+              // A new generation mounts a new view, for a tab whose renderer
+              // was lost.
+              key: ValueKey<String>(
+                'page-${t.id}-${deps.tabs.generationOf(t.id)}',
+              ),
               child: Offstage(
                 offstage: t.id != tab.id,
                 child: TickerMode(
@@ -309,7 +378,8 @@ class _PageArea extends StatelessWidget {
                 ),
               ),
             ),
-        if (tab.isBlank) Positioned.fill(child: NewTabPage()),
+        if (tab.isBlank && !deps.tabs.hasPendingWindow(tab.id))
+          Positioned.fill(child: NewTabPage()),
         if (state.suggestionOf(tab.id) case final HttpsUnavailable s)
           Positioned.fill(
             child: HttpsInterstitial(
@@ -325,6 +395,25 @@ class _PageArea extends StatelessWidget {
                 deps.urlPolicy.allowHttp(s.httpUri.host);
                 deps.tabs.dismissSuggestion(tab.id);
                 deps.tabs.navigate(s.httpUri.toString());
+              },
+            ),
+          )
+        else if (state.suggestionOf(tab.id) case final CertificateProblem c)
+          Positioned.fill(
+            child: HttpsInterstitial(
+              kind: InterstitialKind.certificate,
+              host: c.url.host,
+              detail: c.detail,
+              onGoBack: () {
+                deps.tabs.dismissSuggestion(tab.id);
+                if (runtime.canGoBack) {
+                  deps.tabs.goBack();
+                }
+              },
+              onContinue: () {
+                deps.engineHost.allowCertificate(c.url.host);
+                deps.tabs.dismissSuggestion(tab.id);
+                deps.tabs.reload();
               },
             ),
           )

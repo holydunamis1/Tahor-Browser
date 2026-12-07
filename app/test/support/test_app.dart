@@ -57,6 +57,9 @@ class TestApp {
           fileStore: FakeFileStore(),
           httpClient: http,
           appInfo: FakeAppInfo(),
+          permissions: FakePermissions(),
+          fullscreen: FakeFullscreen(),
+          pdfRenderer: FakePdfRenderer(),
         ),
       ),
     ))!;
