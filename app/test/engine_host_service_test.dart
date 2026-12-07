@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/constants/app_constants.dart';
+import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/contracts/permissions.dart';
 import 'package:tahorbrowser/core/models/js_dialog.dart';

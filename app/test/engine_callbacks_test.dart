@@ -50,7 +50,7 @@ void main() {
   });
 
   group('the answer to a resource request', () {
-    const List<PermissionResourceType> both = <PermissionResourceType>[
+    final List<PermissionResourceType> both = <PermissionResourceType>[
       PermissionResourceType.CAMERA,
       PermissionResourceType.MICROPHONE,
     ];
@@ -104,7 +104,7 @@ void main() {
     });
 
     test('the iPhone combined request needs both', () {
-      const List<PermissionResourceType> combined = <PermissionResourceType>[
+      final List<PermissionResourceType> combined = <PermissionResourceType>[
         PermissionResourceType.CAMERA_AND_MICROPHONE,
       ];
       expect(

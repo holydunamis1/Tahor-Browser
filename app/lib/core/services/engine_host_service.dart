@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../contracts/browser_engine.dart';
 import '../contracts/engine_host.dart';
 import '../contracts/fullscreen.dart';
 import '../contracts/permissions.dart';

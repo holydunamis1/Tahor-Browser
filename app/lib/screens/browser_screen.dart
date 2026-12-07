@@ -6,7 +6,6 @@ import '../core/app_scope.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
 import '../core/models/js_dialog.dart';
-import '../core/models/permission_decision.dart';
 import '../core/models/site_setting.dart';
 import '../core/models/tab_model.dart';
 import '../core/providers/site_settings_provider.dart';
