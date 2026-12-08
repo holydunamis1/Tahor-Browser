@@ -158,8 +158,10 @@ void main() {
         what: 'the certificate warning for an expired certificate',
       );
       expect(tabs.activeTab.title, isNot(contains('expired')));
-      app.deps.engineHost.allowCertificate('expired.badssl.com');
-      tabs.reload();
+      await app.deps.engineHost.continueDespiteCertificate(
+        tabs.activeTab.id,
+        'expired.badssl.com',
+      );
       await pumpUntil(
         tester,
         () =>

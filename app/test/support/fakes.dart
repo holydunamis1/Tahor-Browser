@@ -87,6 +87,10 @@ class FakeBrowserEngine implements BrowserEngine {
   void setHost(EngineHost? host) => this.host = host;
 
   @override
+  Future<void> forgetCertificateDecisions(String tabId) async =>
+      calls.add('forgetCertificates $tabId');
+
+  @override
   Widget buildTab(TabViewConfig config, TabEventSink sink) {
     builtConfigs.add(config);
     lastSink = sink;

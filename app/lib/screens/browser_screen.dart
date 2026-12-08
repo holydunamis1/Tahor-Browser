@@ -409,11 +409,9 @@ class _PageArea extends StatelessWidget {
                   deps.tabs.goBack();
                 }
               },
-              onContinue: () {
-                deps.engineHost.allowCertificate(c.url.host);
-                deps.tabs.dismissSuggestion(tab.id);
-                deps.tabs.reload();
-              },
+              onContinue: () => unawaited(
+                deps.engineHost.continueDespiteCertificate(tab.id, c.url.host),
+              ),
             ),
           )
         else if (runtime.error != null)

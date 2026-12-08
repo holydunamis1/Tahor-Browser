@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../contracts/browser_engine.dart';
 import '../contracts/engine_host.dart';
 import '../contracts/fullscreen.dart';
 import '../contracts/permissions.dart';
@@ -41,6 +42,7 @@ abstract interface class HostPresenter {
 /// certificate exceptions, full screen and renderer loss.
 class EngineHostService implements EngineHost {
   EngineHostService({
+    required this._engine,
     required this._tabs,
     required this._sites,
     required this._permissions,
@@ -51,6 +53,7 @@ class EngineHostService implements EngineHost {
     _tabs.addListener(_onTabs);
   }
 
+  final BrowserEngine _engine;
   final TabsProvider _tabs;
   final SiteSettingsProvider _sites;
   final Permissions _permissions;
@@ -100,6 +103,16 @@ class EngineHostService implements EngineHost {
   /// app closes.
   void allowCertificate(String host) =>
       _certificateExceptions.add(SiteSetting.normalizeHost(host));
+
+  /// The person chose to continue to [host] in [tabId]: the exception is made,
+  /// the web view forgets its earlier refusal (or the reload would be refused
+  /// again without the app being asked), the warning goes and the page loads.
+  Future<void> continueDespiteCertificate(String tabId, String host) async {
+    allowCertificate(host);
+    await _engine.forgetCertificateDecisions(tabId);
+    _tabs.dismissSuggestion(tabId);
+    _tabs.reload();
+  }
 
   static String? _hostOf(Uri? url) {
     final String? host = url?.host;

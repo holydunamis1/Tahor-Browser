@@ -140,6 +140,7 @@ Future<AppDependencies> bootstrap({
     guard: guard,
   );
   final EngineHostService engineHost = EngineHostService(
+    engine: services.engine,
     tabs: tabs,
     sites: siteSettings,
     permissions: services.permissions,

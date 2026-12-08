@@ -91,6 +91,7 @@ void main() {
       guard: PersistenceGuard(),
     );
     host = EngineHostService(
+      engine: engine,
       tabs: tabs,
       sites: sites,
       permissions: permissions,
@@ -412,6 +413,18 @@ void main() {
       expect(
         host.isCertificateAllowed(Uri.parse('https://other.example/')),
         isFalse,
+      );
+    });
+
+    test('continuing makes the exception, forgets refusals, reloads', () async {
+      final Uri url = Uri.parse('https://bad.example/');
+      host.certificateRefused('t0', url, 'expired');
+      await host.continueDespiteCertificate('t0', 'bad.example');
+      expect(host.isCertificateAllowed(url), isTrue);
+      expect(tabs.value.suggestionOf('t0'), isNull);
+      expect(
+        engine.calls,
+        containsAllInOrder(<String>['forgetCertificates t0', 'reload t0']),
       );
     });
 

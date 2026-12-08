@@ -318,6 +318,15 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   @override
   void setHost(EngineHost? host) => _host = host;
 
+  @override
+  Future<void> forgetCertificateDecisions(String tabId) async {
+    try {
+      await _controllers[tabId]?.clearSslPreferences();
+    } on Exception {
+      // The platform keeps nothing to forget.
+    }
+  }
+
   /// A page's JavaScript dialog, answered by the host. Without a host the
   /// dialog is dismissed. The plugin would show its own native dialog unless
   /// the response says the client handled it, so it always does.
@@ -726,6 +735,14 @@ class _WebTabState extends State<_WebTab> {
     );
   }
 
+  /// Ends the pull-to-refresh spinner. A load event can arrive after the view
+  /// was disposed, and the controller refuses to be used then.
+  Future<void> _endRefreshing() async {
+    if (mounted) {
+      await _pull?.endRefreshing();
+    }
+  }
+
   @override
   void dispose() {
     final InAppWebViewController? mine = _controller;
@@ -832,7 +849,7 @@ class _WebTabState extends State<_WebTab> {
         unawaited(widget.engine._runPageScript(controller, url));
       },
       onLoadStop: (InAppWebViewController controller, WebUri? url) async {
-        await _pull?.endRefreshing();
+        await _endRefreshing();
         if (url != null) {
           widget.sink(PageFinished(_tabId, url));
         }
@@ -854,7 +871,7 @@ class _WebTabState extends State<_WebTab> {
       onProgressChanged: (InAppWebViewController controller, int progress) {
         widget.sink(ProgressChanged(_tabId, progress / 100));
         if (progress >= 100) {
-          unawaited(_pull?.endRefreshing());
+          unawaited(_endRefreshing());
         }
       },
       onTitleChanged: (InAppWebViewController controller, String? title) {
@@ -1019,7 +1036,7 @@ class _WebTabState extends State<_WebTab> {
             if (request.isForMainFrame != true || isCancelledLoad(error)) {
               return;
             }
-            unawaited(_pull?.endRefreshing());
+            unawaited(_endRefreshing());
             widget.sink(ErrorOccurred(_tabId, errorForLoad(error)));
           },
     );

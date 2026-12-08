@@ -225,6 +225,13 @@ abstract interface class BrowserEngine {
   /// Sets the policy asked before every navigation.
   void setNavigationPolicy(NavigationPolicy policy);
 
+  /// Makes the web view forget what it remembers about refused certificates.
+  /// Android keeps a refusal for the same host, so without this a reload
+  /// after the person chose to continue would be refused again without the
+  /// app being asked. A tab with no live view, or a platform that keeps
+  /// nothing, does nothing.
+  Future<void> forgetCertificateDecisions(String tabId);
+
   /// Sets who answers dialogs, permissions, new windows, certificate errors
   /// and renderer loss. With none, the engine refuses all of them: dialogs
   /// are dismissed, permissions denied, windows blocked.
