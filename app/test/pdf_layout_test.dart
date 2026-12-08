@@ -54,9 +54,14 @@ void main() {
       expect(l.visible(630, 700), (first: 2, last: 2));
     });
 
-    test('a band in a gap still shows its neighbours', () {
+    test('a band in a gap shows its neighbours once a margin is added', () {
       final PdfLayout l = layout();
-      expect(l.visible(202, 208), (first: 0, last: 1));
+      expect(l.visible(202, 208, margin: 10), (first: 0, last: 1));
+    });
+
+    test('a band in a gap with no margin still names the nearest page', () {
+      final PdfLayout l = layout();
+      expect(l.visible(202, 208), (first: 0, last: 0));
     });
 
     test('the margin brings pages in early', () {

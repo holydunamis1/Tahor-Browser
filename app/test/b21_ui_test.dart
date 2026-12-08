@@ -123,7 +123,7 @@ void main() {
       await open(tester, RouteNames.siteSettings);
       await tester.tap(find.text('example.com'));
       await tester.pumpAndSettle();
-      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.text('PERMISSIONS'), findsOneWidget);
     });
   });
 
@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Site settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.text('PERMISSIONS'), findsOneWidget);
     });
 
     appTest('Settings lists Site settings and About', (
@@ -152,8 +152,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('About'), 200);
       expect(find.text('Site settings'), findsOneWidget);
+      await tester.ensureVisible(find.text('About'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
       expect(find.byType(AboutScreen), findsOneWidget);
