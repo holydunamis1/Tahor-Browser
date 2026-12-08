@@ -428,6 +428,9 @@ class FakeFullscreen implements FullscreenController {
 class FakePdfRenderer implements PdfRenderer {
   /// What [openBytes] returns; invalid when null.
   PdfDocumentSession? session;
+
+  /// When set, [openBytes] needs this password.
+  String? passwordRequired;
   final List<String?> passwords = <String?>[];
 
   @override
@@ -440,7 +443,42 @@ class FakePdfRenderer implements PdfRenderer {
     String? password,
   }) async {
     passwords.add(password);
+    if (passwordRequired != null && password != passwordRequired) {
+      throw const PdfOpenException(PdfOpenFailure.needsPassword, 'fake');
+    }
     return session ??
         (throw const PdfOpenException(PdfOpenFailure.invalid, 'fake'));
   }
+}
+
+/// An open PDF of blank pages, recording what is drawn.
+class FakePdfSession implements PdfDocumentSession {
+  FakePdfSession(this.sizes);
+
+  final List<({double width, double height})> sizes;
+  final List<int> rendered = <int>[];
+  bool disposed = false;
+
+  @override
+  int get pageCount => sizes.length;
+
+  @override
+  Future<({double width, double height})> pageSize(int index) async =>
+      sizes[index];
+
+  @override
+  Future<RenderedPdfPage?> renderPage(
+    int index, {
+    required int pixelWidth,
+  }) async {
+    rendered.add(index);
+    return RenderedPdfPage(
+      width: 2,
+      height: 2,
+      bgra: Uint8List.fromList(List<int>.filled(16, 255)),
+    );
+  }
+
+  @override
+  Future<void> dispose() async => disposed = true;
 }

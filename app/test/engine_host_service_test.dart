@@ -52,6 +52,11 @@ class FakePresenter implements HostPresenter {
     return permissionAnswer;
   }
 
+  final List<Uri> pdfs = <Uri>[];
+
+  @override
+  void showPdf(Uri url) => pdfs.add(url);
+
   @override
   void pageRecovered() => recovered++;
 }
@@ -401,6 +406,26 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('PDF addresses', () {
+    test('the showing tab opens the viewer', () {
+      host.openPdf('t0', Uri.parse('https://example.com/a.pdf'));
+      expect(presenter.pdfs, <Uri>[Uri.parse('https://example.com/a.pdf')]);
+    });
+
+    test('a tab nobody is looking at does not', () {
+      tabs.openTab();
+      host.openPdf('t0', Uri.parse('https://example.com/a.pdf'));
+      host.openPdf('gone', Uri.parse('https://example.com/a.pdf'));
+      expect(presenter.pdfs, isEmpty);
+    });
+
+    test('with no screen attached nothing happens', () {
+      host.detachPresenter(presenter);
+      host.openPdf('t0', Uri.parse('https://example.com/a.pdf'));
+      expect(presenter.pdfs, isEmpty);
     });
   });
 

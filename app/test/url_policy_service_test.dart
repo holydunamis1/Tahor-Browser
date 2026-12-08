@@ -343,6 +343,53 @@ void main() {
     });
   });
 
+  group('PDF pages open the viewer', () {
+    test('a PDF in the main frame is not loaded; the viewer opens it', () {
+      for (final String url in <String>[
+        'https://a.com/x.pdf',
+        'https://a.com/X.PDF?dl=1',
+        'http://a.com/x.pdf',
+      ]) {
+        final NavigationDecision d = decide(url);
+        expect(d, isA<OpenPdf>(), reason: url);
+        expect((d as OpenPdf).uri, Uri.parse(url));
+      }
+    });
+
+    test('a PDF inside a frame is the page\'s own business', () {
+      expectAllow(decide('https://a.com/x.pdf', main: false));
+    });
+
+    test('other pages are untouched', () {
+      expectAllow(decide('https://a.com/x.pdf.html'));
+      expectAllow(decide('https://a.com/?f=x.pdf'));
+    });
+
+    test('with HTTPS-only the plain address is upgraded first', () {
+      final UrlPolicyService strict = UrlPolicyService(httpsOnly: () => true);
+      final NavigationDecision first = strict.decide(
+        NavigationRequest(
+          tabId: 't',
+          uri: Uri.parse('http://a.com/x.pdf'),
+          isMainFrame: true,
+          hasGesture: true,
+        ),
+      );
+      expect(first, isA<RedirectNavigation>());
+      expect(
+        strict.decide(
+          NavigationRequest(
+            tabId: 't',
+            uri: (first as RedirectNavigation).uri,
+            isMainFrame: true,
+            hasGesture: true,
+          ),
+        ),
+        isA<OpenPdf>(),
+      );
+    });
+  });
+
   group('PDF addresses', () {
     test('are recognised by their extension, in any case', () {
       expect(

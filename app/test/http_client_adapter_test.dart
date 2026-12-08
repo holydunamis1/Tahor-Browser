@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -123,5 +124,129 @@ void main() {
       return http.Response('', 500);
     }, retries: 0).get(url);
     expect(calls, 1);
+  });
+
+  group('getWithProgress', () {
+    HttpPackageClient streaming(
+      Stream<List<int>> Function() body, {
+      int status = 200,
+      int? contentLength,
+    }) => HttpPackageClient(
+      client: MockClient.streaming(
+        (http.BaseRequest request, http.ByteStream _) async =>
+            http.StreamedResponse(body(), status, contentLength: contentLength),
+      ),
+    );
+
+    Stream<List<int>> chunks(List<List<int>> parts) =>
+        Stream<List<int>>.fromIterable(parts);
+
+    test('returns the whole body and reports each chunk', () async {
+      final List<(int, int?)> seen = <(int, int?)>[];
+      final HttpResult r =
+          await streaming(
+            () => chunks(<List<int>>[
+              <int>[1, 2],
+              <int>[3, 4, 5],
+            ]),
+            contentLength: 5,
+          ).getWithProgress(
+            url,
+            onProgress: (int received, int? total) =>
+                seen.add((received, total)),
+          );
+      expect(r.status, 200);
+      expect(r.bytes, <int>[1, 2, 3, 4, 5]);
+      expect(seen, <(int, int?)>[(2, 5), (5, 5)]);
+    });
+
+    test('an unknown length reports a null total', () async {
+      final List<int?> totals = <int?>[];
+      await streaming(
+        () => chunks(<List<int>>[
+          <int>[1],
+        ]),
+      ).getWithProgress(
+        url,
+        onProgress: (int received, int? total) => totals.add(total),
+      );
+      expect(totals, <int?>[null]);
+    });
+
+    test('an error status is a result, with its body', () async {
+      final HttpResult r = await streaming(
+        () => chunks(<List<int>>[
+          <int>[9],
+        ]),
+        status: 404,
+      ).getWithProgress(url);
+      expect(r.status, 404);
+      expect(r.isOk, isFalse);
+    });
+
+    test(
+      'a length over the limit is refused before the body is read',
+      () async {
+        bool read = false;
+        await expectLater(
+          streaming(() {
+            read = true;
+            return chunks(<List<int>>[]);
+          }, contentLength: 1000).getWithProgress(url, maxBytes: 999),
+          throwsA(isA<DownloadTooLarge>()),
+        );
+        expect(read, isFalse);
+      },
+    );
+
+    test('a body that grows past the limit is stopped', () async {
+      await expectLater(
+        streaming(
+          () => chunks(<List<int>>[
+            <int>[1, 2, 3],
+            <int>[4, 5, 6],
+          ]),
+        ).getWithProgress(url, maxBytes: 5),
+        throwsA(isA<DownloadTooLarge>()),
+      );
+    });
+
+    test('a body exactly at the limit is accepted', () async {
+      final HttpResult r = await streaming(
+        () => chunks(<List<int>>[
+          <int>[1, 2, 3, 4, 5],
+        ]),
+        contentLength: 5,
+      ).getWithProgress(url, maxBytes: 5);
+      expect(r.bytes, hasLength(5));
+    });
+
+    test('no connection is the offline error, with no retry', () async {
+      int calls = 0;
+      final HttpPackageClient client = HttpPackageClient(
+        client: MockClient.streaming((
+          http.BaseRequest request,
+          http.ByteStream _,
+        ) async {
+          calls++;
+          throw const SocketException('down');
+        }),
+      );
+      await expectLater(
+        client.getWithProgress(url),
+        throwsA(isA<NetworkError>()),
+      );
+      expect(calls, 1);
+    });
+
+    test('a server that stops sending raises a timeout error', () async {
+      final StreamController<List<int>> never = StreamController<List<int>>();
+      addTearDown(never.close);
+      await expectLater(
+        streaming(() => never.stream)
+            .getWithProgress(url, timeout: const Duration(milliseconds: 20)),
+        throwsA(isA<NetworkError>()),
+      );
+    });
   });
 }
