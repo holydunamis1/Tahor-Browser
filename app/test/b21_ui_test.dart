@@ -9,7 +9,6 @@ import 'package:tahorbrowser/core/constants/route_names.dart';
 import 'package:tahorbrowser/core/error/error_taxonomy.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/models/site_setting.dart';
-import 'package:tahorbrowser/core/providers/tabs_provider.dart';
 import 'package:tahorbrowser/screens/about_screen.dart';
 import 'package:tahorbrowser/screens/browser_screen.dart';
 import 'package:tahorbrowser/screens/pdf_screen.dart';
@@ -17,7 +16,6 @@ import 'package:tahorbrowser/screens/site_settings_screen.dart';
 import 'package:tahorbrowser/widgets/core/icon_chip.dart';
 import 'package:tahorbrowser/widgets/core/error_state.dart';
 
-import 'support/blocklist_support.dart';
 import 'support/fakes.dart';
 import 'support/test_app.dart';
 
