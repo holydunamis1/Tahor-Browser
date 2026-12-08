@@ -51,4 +51,9 @@ abstract interface class PdfRenderer {
   /// Opens the PDF at [filePath]. [password] is tried when the file needs
   /// one. Throws [PdfOpenException].
   Future<PdfDocumentSession> open(String filePath, {String? password});
+
+  /// Opens a PDF held in memory (one that was just fetched). Throws
+  /// [PdfOpenException]. The bytes are not copied; do not change them while
+  /// the session is open.
+  Future<PdfDocumentSession> openBytes(Uint8List bytes, {String? password});
 }

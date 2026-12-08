@@ -32,6 +32,9 @@ abstract interface class HostPresenter {
     required SitePermissionKind kind,
   });
 
+  /// Shows the PDF at [url] in the PDF viewer.
+  void showPdf(Uri url);
+
   /// A tab's page was rebuilt after its renderer was lost.
   void pageRecovered();
 }
@@ -261,6 +264,18 @@ class EngineHostService implements EngineHost {
   @override
   void certificateRefused(String tabId, Uri url, String detail) =>
       _tabs.showCertificateProblem(tabId, url, detail);
+
+  @override
+  void openPdf(String tabId, Uri url) {
+    final TabModel? tab = _tabs.value.tabs
+        .where((TabModel t) => t.id == tabId)
+        .firstOrNull;
+    // Only the tab being looked at may open the viewer over the screen.
+    if (tab == null || tab.id != _tabs.activeTab.id) {
+      return;
+    }
+    _presenter?.showPdf(url);
+  }
 
   @override
   void pageStarted(String tabId) => _gate.reset(tabId);

@@ -641,5 +641,224 @@
   "settingsHttpsOnlyHint": "Opens the secure version of sites and warns when there is none",
   "@settingsHttpsOnlyHint": {
     "description": "Hint under the HTTPS-only switch."
+  },
+  "menuSiteSettings": "Site settings",
+  "@menuSiteSettings": {
+    "description": "Browser menu row that opens the settings of the showing site."
+  },
+  "settingsSiteSettings": "Site settings",
+  "@settingsSiteSettings": {
+    "description": "Settings row that opens the list of sites with their own settings."
+  },
+  "settingsAbout": "About",
+  "@settingsAbout": {
+    "description": "Settings row that opens the About screen."
+  },
+  "siteSettingsTitle": "Site settings",
+  "@siteSettingsTitle": {
+    "description": "Title of the screen listing sites that have their own settings."
+  },
+  "siteSettingsEmptyTitle": "No site settings yet",
+  "@siteSettingsEmptyTitle": {
+    "description": "Title shown when no site has its own settings."
+  },
+  "siteSettingsEmptyBody": "A site appears here when you change its settings from the shield or the menu.",
+  "@siteSettingsEmptyBody": {
+    "description": "Explains how a site gets its own settings."
+  },
+  "siteSettingsClearAll": "Clear all",
+  "@siteSettingsClearAll": {
+    "description": "Button that removes every site's own settings."
+  },
+  "siteSettingsClearTitle": "Clear all site settings?",
+  "@siteSettingsClearTitle": {
+    "description": "Title of the confirmation before clearing every site's settings."
+  },
+  "siteSettingsClearBody": "Every site goes back to the defaults. Saved answers for camera, microphone and location are forgotten.",
+  "@siteSettingsClearBody": {
+    "description": "Explains what clearing all site settings does."
+  },
+  "siteSettingsRemove": "Remove",
+  "@siteSettingsRemove": {
+    "description": "Button that removes one site's own settings."
+  },
+  "siteSettingsRemoved": "{host} is back to the defaults",
+  "@siteSettingsRemoved": {
+    "description": "Shown after one site's settings were removed.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "siteSettingsJsOff": "JavaScript off",
+  "@siteSettingsJsOff": {
+    "description": "Short note on a site row: JavaScript is switched off for the site."
+  },
+  "siteSettingsAdblockOff": "Ad blocking off",
+  "@siteSettingsAdblockOff": {
+    "description": "Short note on a site row: ad blocking is switched off for the site."
+  },
+  "siteSettingsDesktop": "Desktop site",
+  "@siteSettingsDesktop": {
+    "description": "Short note on a site row: the site is shown as the computer version."
+  },
+  "siteSettingsMobile": "Mobile site",
+  "@siteSettingsMobile": {
+    "description": "Short note on a site row: the site is shown as the mobile version."
+  },
+  "siteSettingsPermissionAllowed": "{permission} allowed",
+  "@siteSettingsPermissionAllowed": {
+    "description": "Short note on a site row: a permission is always allowed.",
+    "placeholders": {
+      "permission": {
+        "type": "String"
+      }
+    }
+  },
+  "siteSettingsPermissionBlocked": "{permission} blocked",
+  "@siteSettingsPermissionBlocked": {
+    "description": "Short note on a site row: a permission is always refused.",
+    "placeholders": {
+      "permission": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutTitle": "About",
+  "@aboutTitle": {
+    "description": "Title of the About screen."
+  },
+  "aboutVersion": "Version {version} ({build})",
+  "@aboutVersion": {
+    "description": "The installed version and build number.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutSupportEmail": "Contact support",
+  "@aboutSupportEmail": {
+    "description": "About row that writes an email to support."
+  },
+  "aboutLicences": "Open-source licences",
+  "@aboutLicences": {
+    "description": "About row that opens the list of licences."
+  },
+  "aboutLicencesTitle": "Licences",
+  "@aboutLicencesTitle": {
+    "description": "Title of the licences screen."
+  },
+  "aboutBlocklistTitle": "Ad-blocking list",
+  "@aboutBlocklistTitle": {
+    "description": "Heading of the blocklist attribution on the licences screen."
+  },
+  "aboutBlocklistBody": "The ad-blocking list is built from EasyList and EasyPrivacy, by The EasyList authors, licensed GPLv3-or-later or CC BY-SA 3.0-or-later (easylist.to/pages/licence.html). It is converted for this app and published with the same licence.",
+  "@aboutBlocklistBody": {
+    "description": "Attribution for the blocklist; must name the authors and the licences."
+  },
+  "aboutLimitsTitle": "What to expect",
+  "@aboutLimitsTitle": {
+    "description": "Heading of the limitations note on the About screen."
+  },
+  "aboutLimitsBody": "Some sites rely on features that only a full browser has, and may not work completely here. Some sign-in pages refuse web views like this one; the app offers to open them in your system browser.",
+  "@aboutLimitsBody": {
+    "description": "Honest note on the About screen about compatibility."
+  },
+  "aboutLicencesEmpty": "No licences are listed.",
+  "@aboutLicencesEmpty": {
+    "description": "Shown when the licence list is empty."
+  },
+  "pdfLoading": "Loading PDF",
+  "@pdfLoading": {
+    "description": "Shown while a PDF is being downloaded."
+  },
+  "pdfLoadingPercent": "Loading PDF, {percent}%",
+  "@pdfLoadingPercent": {
+    "description": "Shown while a PDF downloads and its size is known.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfPageOf": "{page} of {count}",
+  "@pdfPageOf": {
+    "description": "Which page of a PDF is showing.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfTooLarge": "This PDF is too large to open here. You can open it in your system browser.",
+  "@pdfTooLarge": {
+    "description": "Shown when a PDF is over the size limit."
+  },
+  "pdfNotPdf": "This address did not return a PDF.",
+  "@pdfNotPdf": {
+    "description": "Shown when the downloaded file is not a PDF."
+  },
+  "pdfHttpError": "The server answered with error {status}.",
+  "@pdfHttpError": {
+    "description": "Shown when the server refused to send the PDF.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfInvalid": "This PDF could not be opened. The file may be damaged.",
+  "@pdfInvalid": {
+    "description": "Shown when a PDF file cannot be read."
+  },
+  "pdfPasswordTitle": "This PDF is protected",
+  "@pdfPasswordTitle": {
+    "description": "Title of the password prompt for a protected PDF."
+  },
+  "pdfPasswordHint": "Password",
+  "@pdfPasswordHint": {
+    "description": "Hint of the password field for a protected PDF."
+  },
+  "pdfPasswordWrong": "That password did not work.",
+  "@pdfPasswordWrong": {
+    "description": "Shown after a wrong PDF password."
+  },
+  "pdfPasswordOpen": "Open",
+  "@pdfPasswordOpen": {
+    "description": "Button that opens a protected PDF with the typed password."
+  },
+  "pdfPageFailed": "This page could not be drawn.",
+  "@pdfPageFailed": {
+    "description": "Shown in place of a PDF page that failed to render."
+  },
+  "pdfOpenInSystem": "Open in system browser",
+  "@pdfOpenInSystem": {
+    "description": "Button that opens a PDF address in the system browser."
+  },
+  "aboutNoMailApp": "No email app was found. Write to {email}.",
+  "@aboutNoMailApp": {
+    "description": "Shown when no email app could be opened for the support address.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutMailSubject": "Tahor Browser {version}",
+  "@aboutMailSubject": {
+    "description": "Subject of the email to support.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   }
 }

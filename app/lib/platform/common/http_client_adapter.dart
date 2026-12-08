@@ -13,7 +13,7 @@ import '../../core/error/error_taxonomy.dart';
 /// 5xx answer is tried again up to [retries] more times. A server that answers
 /// is a result, even an error status; only the lack of any answer raises a
 /// `NetworkError`.
-class HttpPackageClient implements HttpClient {
+class HttpPackageClient implements ProgressHttpClient {
   HttpPackageClient({
     http.Client? client,
     this.userAgent = 'TahorBrowser',
@@ -60,5 +60,47 @@ class HttpPackageClient implements HttpClient {
       }
     }
     throw failure;
+  }
+
+  @override
+  Future<HttpResult> getWithProgress(
+    Uri url, {
+    Map<String, String> headers = const <String, String>{},
+    Duration timeout = const Duration(seconds: 20),
+    int? maxBytes,
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    try {
+      final http.StreamedResponse response = await _client
+          .send(
+            http.Request('GET', url)
+              ..headers.addAll(<String, String>{
+                'user-agent': userAgent,
+                ...headers,
+              }),
+          )
+          .timeout(timeout);
+      final int? total = response.contentLength;
+      if (maxBytes != null && total != null && total > maxBytes) {
+        throw DownloadTooLarge(maxBytes);
+      }
+      final BytesBuilder body = BytesBuilder(copy: false);
+      // Each wait for more data has its own timeout, so a stalled server ends
+      // the download, and a slow one that keeps sending does not.
+      await for (final List<int> chunk in response.stream.timeout(timeout)) {
+        body.add(chunk);
+        if (maxBytes != null && body.length > maxBytes) {
+          throw DownloadTooLarge(maxBytes);
+        }
+        onProgress?.call(body.length, total);
+      }
+      return HttpResult(response.statusCode, body.takeBytes());
+    } on TimeoutException {
+      throw const NetworkError.timeout();
+    } on SocketException {
+      throw const NetworkError.offline();
+    } on http.ClientException {
+      throw const NetworkError.offline();
+    }
   }
 }

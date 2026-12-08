@@ -16,6 +16,7 @@ import 'providers/site_settings_provider.dart';
 import 'providers/tabs_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/engine_host_service.dart';
+import 'services/pdf_fetch_service.dart';
 import 'services/session_restore_service.dart';
 import 'services/url_policy_service.dart';
 import 'services/tab_lifecycle_service.dart';
@@ -48,6 +49,7 @@ class AppDependencies {
     required this.engineHost,
     required this.permissions,
     required this.pdfRenderer,
+    required this.pdfFetch,
   });
 
   final SettingsProvider settings;
@@ -73,6 +75,7 @@ class AppDependencies {
   final EngineHostService engineHost;
   final Permissions permissions;
   final PdfRenderer pdfRenderer;
+  final PdfFetchService pdfFetch;
 
   /// Stops the background work. Called when the app goes away.
   void dispose() {

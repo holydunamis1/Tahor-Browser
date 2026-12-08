@@ -103,6 +103,15 @@ class _BrowserScreenState extends State<BrowserScreen>
   }
 
   @override
+  void showPdf(Uri url) {
+    if (mounted) {
+      unawaited(
+        Navigator.of(context).pushNamed<void>(RouteNames.pdf, arguments: url),
+      );
+    }
+  }
+
+  @override
   void pageRecovered() {
     if (mounted) {
       _deps?.feedback.show(context.l10n.feedbackPageRecovered);
@@ -155,6 +164,16 @@ class _BrowserScreenState extends State<BrowserScreen>
           glyph: AppIcons.copy,
           group: MenuGroup.page,
           onSelected: () => unawaited(_copyLink(deps, tab.url)),
+        ),
+      if (SiteSettingsProvider.hostOf(tab.url) case final String host)
+        MenuAction(
+          id: 'site-settings',
+          label: l10n.menuSiteSettings,
+          glyph: AppIcons.shieldCheck,
+          group: MenuGroup.page,
+          onSelected: () => unawaited(
+            showSiteSettingsSheet(context: context, deps: deps, host: host),
+          ),
         ),
       if (hasPage)
         MenuAction(

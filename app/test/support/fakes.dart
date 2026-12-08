@@ -426,7 +426,21 @@ class FakeFullscreen implements FullscreenController {
 
 /// A [PdfRenderer] that opens nothing.
 class FakePdfRenderer implements PdfRenderer {
+  /// What [openBytes] returns; invalid when null.
+  PdfDocumentSession? session;
+  final List<String?> passwords = <String?>[];
+
   @override
   Future<PdfDocumentSession> open(String filePath, {String? password}) async =>
       throw const PdfOpenException(PdfOpenFailure.invalid, 'fake');
+
+  @override
+  Future<PdfDocumentSession> openBytes(
+    Uint8List bytes, {
+    String? password,
+  }) async {
+    passwords.add(password);
+    return session ??
+        (throw const PdfOpenException(PdfOpenFailure.invalid, 'fake'));
+  }
 }

@@ -19,6 +19,7 @@ String describeDecision(NavigationDecision d) => switch (d) {
   AllowNavigation() => 'allow',
   BlockNavigation() => 'block',
   OpenExternally() => 'external',
+  OpenPdf() => 'pdf',
   RedirectNavigation() => 'redirect',
 };
 

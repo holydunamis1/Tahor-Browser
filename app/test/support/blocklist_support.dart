@@ -49,7 +49,7 @@ class TestSigner {
 }
 
 /// Answers GETs from a map; anything else is a 404.
-class FakeHttpClient implements HttpClient {
+class FakeHttpClient implements ProgressHttpClient {
   final Map<String, HttpResult> responses = <String, HttpResult>{};
   final List<String> requested = <String>[];
   Object? failWith;
@@ -70,6 +70,27 @@ class FakeHttpClient implements HttpClient {
       throw error;
     }
     return responses[url.toString()] ?? HttpResult(404, Uint8List(0));
+  }
+
+  /// Progress reports to give, as `(received, total)`.
+  final List<(int, int?)> progress = <(int, int?)>[];
+
+  @override
+  Future<HttpResult> getWithProgress(
+    Uri url, {
+    Map<String, String> headers = const <String, String>{},
+    Duration timeout = const Duration(seconds: 20),
+    int? maxBytes,
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    final HttpResult result = await get(url, headers: headers);
+    if (maxBytes != null && result.bytes.length > maxBytes) {
+      throw DownloadTooLarge(maxBytes);
+    }
+    for (final (int, int?) step in progress) {
+      onProgress?.call(step.$1, step.$2);
+    }
+    return result;
   }
 }
 
