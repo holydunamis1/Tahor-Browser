@@ -111,7 +111,19 @@ class EngineHostService implements EngineHost {
     allowCertificate(host);
     await _engine.forgetCertificateDecisions(tabId);
     _tabs.dismissSuggestion(tabId);
-    _tabs.reload();
+    // The refused page never committed, so a reload may reload nothing; the
+    // address the tab was going to is loaded instead.
+    final TabModel? tab = _tabs.value.tabs
+        .where((TabModel t) => t.id == tabId)
+        .firstOrNull;
+    final Uri? address = tab == null || tab.isBlank
+        ? null
+        : Uri.tryParse(tab.url);
+    if (address == null) {
+      _tabs.reload();
+    } else {
+      unawaited(_engine.load(tabId, address));
+    }
   }
 
   static String? _hostOf(Uri? url) {

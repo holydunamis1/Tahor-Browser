@@ -162,13 +162,24 @@ void main() {
         tabs.activeTab.id,
         'expired.badssl.com',
       );
-      await pumpUntil(
-        tester,
-        () =>
-            tabs.value.suggestionOf(tabs.activeTab.id) == null &&
-            (tabs.activeTab.title ?? '').contains('expired.badssl.com'),
-        what: 'the page to load after the exception',
-      );
+      try {
+        await pumpUntil(
+          tester,
+          () =>
+              tabs.value.suggestionOf(tabs.activeTab.id) == null &&
+              (tabs.activeTab.title ?? '').contains('expired.badssl.com'),
+          what: 'the page to load after the exception',
+        );
+      } on TestFailure catch (e) {
+        final TabsState state = tabs.value;
+        final String id = tabs.activeTab.id;
+        fail(
+          '$e State: url=${tabs.activeTab.url} title=${tabs.activeTab.title} '
+          'suggestion=${state.suggestionOf(id)} '
+          'loading=${state.activeRuntime.isLoading} '
+          'error=${state.activeRuntime.error}',
+        );
+      }
     } finally {
       await app.shutDown(tester);
     }

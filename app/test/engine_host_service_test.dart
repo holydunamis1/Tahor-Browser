@@ -428,6 +428,14 @@ void main() {
       );
     });
 
+    test('continuing loads the address the tab was going to', () async {
+      tabs.handleEvent(PageStarted('t0', Uri.parse('https://bad.example/x')));
+      host.certificateRefused('t0', Uri.parse('https://bad.example/'), 'x');
+      await host.continueDespiteCertificate('t0', 'bad.example');
+      expect(engine.calls, contains('load t0 https://bad.example/x'));
+      expect(engine.calls, isNot(contains('reload t0')));
+    });
+
     test('a refused certificate puts the warning on the tab', () {
       final Uri url = Uri.parse('https://bad.example/');
       host.certificateRefused('t0', url, 'expired');
