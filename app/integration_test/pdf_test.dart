@@ -34,18 +34,20 @@ void main() {
     WidgetTester tester,
   ) async {
     const PdfrxPdfRenderer renderer = PdfrxPdfRenderer();
-    final PdfDocumentSession session = await tester
-        .runAsync(() => renderer.openBytes(Fixtures.pdf(pages: 3)))
-        .then((PdfDocumentSession? s) => s!);
+    final PdfDocumentSession session = (await tester
+        .runAsync<PdfDocumentSession>(
+          () => renderer.openBytes(Fixtures.pdf(pages: 3)),
+        ))!;
     try {
       expect(session.pageCount, 3);
-      final ({double width, double height}) size = (await tester.runAsync(
-        () => session.pageSize(0),
-      ))!;
+      final ({double width, double height}) size = (await tester
+          .runAsync<({double width, double height})>(
+            () => session.pageSize(0),
+          ))!;
       expect(size.width, 612);
       expect(size.height, 792);
 
-      final RenderedPdfPage page = (await tester.runAsync(
+      final RenderedPdfPage page = (await tester.runAsync<RenderedPdfPage?>(
         () => session.renderPage(1, pixelWidth: 306),
       ))!;
       expect(page.width, 306);
