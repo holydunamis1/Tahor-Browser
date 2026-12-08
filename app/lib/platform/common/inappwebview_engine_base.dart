@@ -5,8 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/contracts/browser_engine.dart';
+import '../../core/contracts/engine_host.dart';
 import '../../core/contracts/external_launcher.dart';
 import '../../core/error/error_taxonomy.dart';
+import '../../core/models/js_dialog.dart';
+import '../../core/models/site_setting.dart';
 import '../../core/scripts/scroll_capture_script.dart';
 import '../../core/theme/theme_builder.dart';
 import '../../core/utils/url_utils.dart';
@@ -103,6 +106,104 @@ ContentBlocker? contentBlockerFor(Map<String, Object?> entry) {
   );
 }
 
+/// The permissions a page's resource request maps to. Only camera and
+/// microphone are offered; every other resource (MIDI, protected media ids,
+/// sensors) is left out and so never granted.
+@visibleForTesting
+List<SitePermissionKind> permissionKindsFor(
+  Iterable<PermissionResourceType> resources,
+) {
+  final List<SitePermissionKind> kinds = <SitePermissionKind>[];
+  void add(SitePermissionKind kind) {
+    if (!kinds.contains(kind)) {
+      kinds.add(kind);
+    }
+  }
+
+  for (final PermissionResourceType resource in resources) {
+    if (resource == PermissionResourceType.CAMERA) {
+      add(SitePermissionKind.camera);
+    } else if (resource == PermissionResourceType.MICROPHONE) {
+      add(SitePermissionKind.microphone);
+    } else if (resource == PermissionResourceType.CAMERA_AND_MICROPHONE) {
+      add(SitePermissionKind.camera);
+      add(SitePermissionKind.microphone);
+    }
+  }
+  return kinds;
+}
+
+/// The plugin's answer to a resource request when [granted] kinds were
+/// allowed. Android can grant some of the resources; iOS asks for camera and
+/// microphone together and cannot, so a partial answer is a refusal there.
+@visibleForTesting
+PermissionResponse permissionResponseFor(
+  List<PermissionResourceType> requested,
+  Set<SitePermissionKind> granted,
+) {
+  final List<PermissionResourceType> allowed = <PermissionResourceType>[];
+  for (final PermissionResourceType resource in requested) {
+    if (resource == PermissionResourceType.CAMERA &&
+        granted.contains(SitePermissionKind.camera)) {
+      allowed.add(resource);
+    } else if (resource == PermissionResourceType.MICROPHONE &&
+        granted.contains(SitePermissionKind.microphone)) {
+      allowed.add(resource);
+    } else if (resource == PermissionResourceType.CAMERA_AND_MICROPHONE &&
+        granted.contains(SitePermissionKind.camera) &&
+        granted.contains(SitePermissionKind.microphone)) {
+      allowed.add(resource);
+    }
+  }
+  return PermissionResponse(
+    resources: allowed,
+    action: allowed.isEmpty
+        ? PermissionResponseAction.DENY
+        : PermissionResponseAction.GRANT,
+  );
+}
+
+/// A window request the engine passes on. Android says whether a tap caused
+/// it; iOS says nothing (WebKit only asks for windows a page opened, and
+/// pages cannot open them without a tap while
+/// `javaScriptCanOpenWindowsAutomatically` is off). So only an explicit "no
+/// tap" is refused.
+@visibleForTesting
+NewWindowRequest newWindowRequestFor(
+  String openerTabId,
+  CreateWindowAction action,
+) {
+  return NewWindowRequest(
+    openerTabId: openerTabId,
+    windowId: action.windowId,
+    url: action.request.url?.uriValue,
+    hasGesture: action.hasGesture != false,
+  );
+}
+
+/// The certificate problem as a line the person can read.
+@visibleForTesting
+String certificateDetail(ServerTrustChallenge challenge) {
+  final String? message = challenge.protectionSpace.sslError?.message;
+  return message == null || message.isEmpty
+      ? challenge.protectionSpace.host
+      : message;
+}
+
+/// The address a certificate challenge is about.
+@visibleForTesting
+Uri certificateUrl(ServerTrustChallenge challenge) {
+  final URLProtectionSpace space = challenge.protectionSpace;
+  final int? port = space.port;
+  return Uri(
+    scheme: space.protocol == null || space.protocol!.isEmpty
+        ? 'https'
+        : space.protocol,
+    host: space.host,
+    port: port == null || port <= 0 || port == 443 ? null : port,
+  );
+}
+
 /// [BrowserEngine] over `flutter_inappwebview`, shared by both platforms.
 /// The platform engines only adjust settings.
 abstract class InAppWebViewEngineBase implements BrowserEngine {
@@ -118,6 +219,7 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   final Map<String, InAppWebViewController> _controllers =
       <String, InAppWebViewController>{};
   NavigationPolicy? _policy;
+  EngineHost? _host;
   SiteBehaviorResolver? _siteBehavior;
 
   /// What each tab's view is set up for right now.
@@ -185,6 +287,9 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       allowFileAccess: false,
       userAgent: userAgentFor(config),
       isInspectable: kDebugMode,
+      // Without this the web view takes the whole app down when its renderer
+      // is lost; with it the engine is told and the tab is rebuilt.
+      useOnRenderProcessGone: true,
     );
     if (applyContentRules && _blockers.isNotEmpty) {
       settings.contentBlockers = _blockers;
@@ -209,6 +314,65 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
 
   @override
   void setNavigationPolicy(NavigationPolicy policy) => _policy = policy;
+
+  @override
+  void setHost(EngineHost? host) => _host = host;
+
+  @override
+  Future<void> forgetCertificateDecisions(String tabId) async {
+    try {
+      await _controllers[tabId]?.clearSslPreferences();
+    } on Exception {
+      // The platform keeps nothing to forget.
+    }
+  }
+
+  /// A page's JavaScript dialog, answered by the host. Without a host the
+  /// dialog is dismissed. The plugin would show its own native dialog unless
+  /// the response says the client handled it, so it always does.
+  Future<JsDialogResult> _dialog(
+    String tabId,
+    JsDialogKind kind,
+    WebUri? url,
+    String? message,
+    String? defaultValue,
+  ) async {
+    final EngineHost? host = _host;
+    if (host == null) {
+      return JsDialogResult.dismissed;
+    }
+    try {
+      return await host.showJsDialog(
+        JsDialogRequest(
+          tabId: tabId,
+          kind: kind,
+          url: url?.uriValue,
+          message: message ?? '',
+          defaultValue: defaultValue,
+        ),
+      );
+    } on Exception {
+      return JsDialogResult.dismissed;
+    }
+  }
+
+  Future<Set<SitePermissionKind>> _permissions(
+    String tabId,
+    Uri? origin,
+    List<SitePermissionKind> kinds,
+  ) async {
+    final EngineHost? host = _host;
+    if (host == null || kinds.isEmpty) {
+      return const <SitePermissionKind>{};
+    }
+    try {
+      return await host.requestPermissions(
+        PermissionAsk(tabId: tabId, origin: origin, kinds: kinds),
+      );
+    } on Exception {
+      return const <SitePermissionKind>{};
+    }
+  }
 
   /// Decides a navigation. A policy that throws never blocks browsing.
   @visibleForTesting
@@ -571,6 +735,14 @@ class _WebTabState extends State<_WebTab> {
     );
   }
 
+  /// Ends the pull-to-refresh spinner. A load event can arrive after the view
+  /// was disposed, and the controller refuses to be used then.
+  Future<void> _endRefreshing() async {
+    if (mounted) {
+      await _pull?.endRefreshing();
+    }
+  }
+
   @override
   void dispose() {
     final InAppWebViewController? mine = _controller;
@@ -648,10 +820,13 @@ class _WebTabState extends State<_WebTab> {
   Widget build(BuildContext context) {
     final Uri? initial = _initialAddress;
     final Uint8List? saved = widget.config.restoredState;
+    final int? window = widget.config.windowId;
     return InAppWebView(
-      // With saved state the view is restored once it exists; loading the
-      // address as well would load the page twice.
-      initialUrlRequest: initial == null || saved != null
+      // A window a page opened is loaded by the page's own request; with
+      // saved state the view is restored once it exists. Loading the address
+      // as well would load the page twice.
+      windowId: window,
+      initialUrlRequest: window != null || initial == null || saved != null
           ? null
           : URLRequest(url: WebUri.uri(initial)),
       initialSettings: widget.engine.settingsFor(widget.config),
@@ -665,6 +840,7 @@ class _WebTabState extends State<_WebTab> {
       },
       onLoadStart: (InAppWebViewController controller, WebUri? url) {
         if (url != null) {
+          widget.engine._host?.pageStarted(_tabId);
           widget.sink(PageStarted(_tabId, url));
           unawaited(
             widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
@@ -673,7 +849,7 @@ class _WebTabState extends State<_WebTab> {
         unawaited(widget.engine._runPageScript(controller, url));
       },
       onLoadStop: (InAppWebViewController controller, WebUri? url) async {
-        await _pull?.endRefreshing();
+        await _endRefreshing();
         if (url != null) {
           widget.sink(PageFinished(_tabId, url));
         }
@@ -695,7 +871,7 @@ class _WebTabState extends State<_WebTab> {
       onProgressChanged: (InAppWebViewController controller, int progress) {
         widget.sink(ProgressChanged(_tabId, progress / 100));
         if (progress >= 100) {
-          unawaited(_pull?.endRefreshing());
+          unawaited(_endRefreshing());
         }
       },
       onTitleChanged: (InAppWebViewController controller, String? title) {
@@ -709,6 +885,129 @@ class _WebTabState extends State<_WebTab> {
         InAppWebViewController controller,
         NavigationAction action,
       ) => widget.engine.decide(_tabId, action),
+      onCreateWindow:
+          (InAppWebViewController controller, CreateWindowAction action) async {
+            final EngineHost? host = widget.engine._host;
+            if (host == null) {
+              return false;
+            }
+            try {
+              return await host.openWindow(newWindowRequestFor(_tabId, action));
+            } on Exception {
+              return false;
+            }
+          },
+      onCloseWindow: (InAppWebViewController controller) =>
+          widget.engine._host?.closeWindow(_tabId),
+      onJsAlert:
+          (InAppWebViewController controller, JsAlertRequest request) async {
+            await widget.engine._dialog(
+              _tabId,
+              JsDialogKind.alert,
+              request.url,
+              request.message,
+              null,
+            );
+            return JsAlertResponse(handledByClient: true);
+          },
+      onJsConfirm:
+          (InAppWebViewController controller, JsConfirmRequest request) async {
+            final JsDialogResult result = await widget.engine._dialog(
+              _tabId,
+              JsDialogKind.confirm,
+              request.url,
+              request.message,
+              null,
+            );
+            return JsConfirmResponse(
+              handledByClient: true,
+              action: result.accepted
+                  ? JsConfirmResponseAction.CONFIRM
+                  : JsConfirmResponseAction.CANCEL,
+            );
+          },
+      onJsPrompt:
+          (InAppWebViewController controller, JsPromptRequest request) async {
+            final JsDialogResult result = await widget.engine._dialog(
+              _tabId,
+              JsDialogKind.prompt,
+              request.url,
+              request.message,
+              request.defaultValue,
+            );
+            return JsPromptResponse(
+              handledByClient: true,
+              value: result.text ?? '',
+              action: result.accepted
+                  ? JsPromptResponseAction.CONFIRM
+                  : JsPromptResponseAction.CANCEL,
+            );
+          },
+      onPermissionRequest:
+          (InAppWebViewController controller, PermissionRequest request) async {
+            final Set<SitePermissionKind> granted = await widget.engine
+                ._permissions(
+                  _tabId,
+                  request.origin.uriValue,
+                  permissionKindsFor(request.resources),
+                );
+            return permissionResponseFor(request.resources, granted);
+          },
+      onGeolocationPermissionsShowPrompt:
+          (InAppWebViewController controller, String origin) async {
+            final Set<SitePermissionKind> granted = await widget.engine
+                ._permissions(
+                  _tabId,
+                  Uri.tryParse(origin),
+                  <SitePermissionKind>[SitePermissionKind.location],
+                );
+            // Never retained by the web view: every request comes back here,
+            // where the stored answer for the site decides.
+            return GeolocationPermissionShowPromptResponse(
+              origin: origin,
+              allow: granted.contains(SitePermissionKind.location),
+              retain: false,
+            );
+          },
+      onEnterFullscreen: (InAppWebViewController controller) =>
+          widget.engine._host?.fullscreenChanged(_tabId, isFullscreen: true),
+      onExitFullscreen: (InAppWebViewController controller) =>
+          widget.engine._host?.fullscreenChanged(_tabId, isFullscreen: false),
+      onReceivedServerTrustAuthRequest:
+          (
+            InAppWebViewController controller,
+            ServerTrustChallenge challenge,
+          ) async {
+            final EngineHost? host = widget.engine._host;
+            final Uri url = certificateUrl(challenge);
+            if (host != null && host.isCertificateAllowed(url)) {
+              return ServerTrustAuthResponse(
+                action: ServerTrustAuthResponseAction.PROCEED,
+              );
+            }
+            // Never a silent bypass: the page does not load, and the tab
+            // offers the warning page, where the person may continue.
+            host?.certificateRefused(_tabId, url, certificateDetail(challenge));
+            return ServerTrustAuthResponse(
+              action: ServerTrustAuthResponseAction.CANCEL,
+            );
+          },
+      // The web view's own warning page, with reporting to Google off.
+      onSafeBrowsingHit:
+          (
+            InAppWebViewController controller,
+            WebUri url,
+            SafeBrowsingThreat? threatType,
+          ) async => SafeBrowsingResponse(
+            report: false,
+            action: SafeBrowsingResponseAction.SHOW_INTERSTITIAL,
+          ),
+      onRenderProcessGone: (
+        InAppWebViewController controller,
+        RenderProcessGoneDetail detail,
+      ) => widget.engine._host?.rendererLost(_tabId, didCrash: detail.didCrash),
+      onWebContentProcessDidTerminate: (InAppWebViewController controller) =>
+          widget.engine._host?.rendererLost(_tabId, didCrash: true),
       onReceivedHttpError:
           (
             InAppWebViewController controller,
@@ -737,7 +1036,7 @@ class _WebTabState extends State<_WebTab> {
             if (request.isForMainFrame != true || isCancelledLoad(error)) {
               return;
             }
-            unawaited(_pull?.endRefreshing());
+            unawaited(_endRefreshing());
             widget.sink(ErrorOccurred(_tabId, errorForLoad(error)));
           },
     );

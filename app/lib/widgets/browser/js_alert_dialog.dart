@@ -1,33 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/constants/spacing.dart';
+import '../../core/models/js_dialog.dart';
 import '../../core/theme/theme_builder.dart';
 import '../../l10n/l10n_extensions.dart';
 import '../core/premium_dialog.dart';
 import '../core/premium_text_field.dart';
 import '../settings/setting_switch.dart';
 
-/// The three JavaScript dialogs.
-enum JsDialogKind { alert, confirm, prompt }
-
-/// What the person did with a JavaScript dialog.
-@immutable
-class JsDialogResult {
-  const JsDialogResult({
-    required this.accepted,
-    this.text,
-    this.prevent = false,
-  });
-
-  /// True for OK. A dismissed or cancelled dialog is false.
-  final bool accepted;
-
-  /// What was typed, for a prompt that was accepted.
-  final String? text;
-
-  /// True when the person asked for no more dialogs from this page.
-  final bool prevent;
-}
+export '../../core/models/js_dialog.dart';
 
 /// Shows a page's alert, confirm or prompt, with the page's [host] in the
 /// title so it is clear who is speaking. [offerPrevent] adds the switch that

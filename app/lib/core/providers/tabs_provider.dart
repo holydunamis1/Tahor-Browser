@@ -84,6 +84,22 @@ final class HttpsUnavailable extends TabSuggestion {
   int get hashCode => Object.hash(HttpsUnavailable, httpUri);
 }
 
+/// The site's certificate was refused and the page did not load. The person
+/// may continue to [url]'s host anyway, for this session.
+final class CertificateProblem extends TabSuggestion {
+  const CertificateProblem(this.url, this.detail);
+
+  final Uri url;
+  final String detail;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CertificateProblem && other.url == url && other.detail == detail;
+
+  @override
+  int get hashCode => Object.hash(CertificateProblem, url, detail);
+}
+
 /// The site refuses embedded web views (Google's sign-in): the person may
 /// open [uri] in the system browser.
 final class UseSystemBrowser extends TabSuggestion {
@@ -210,6 +226,17 @@ class TabsProvider extends ValueNotifier<TabsState> {
   /// Saved state waiting for a tab's view to be built; each is used once.
   final Map<String, Uint8List> _pendingRestore = <String, Uint8List>{};
 
+  /// Windows pages opened: the engine's handle, waiting for the tab's view to
+  /// be built (used once, like [_pendingRestore]).
+  final Map<String, int> _pendingWindows = <String, int>{};
+
+  /// Tabs a page opened with `window.open`; only these may close themselves.
+  final Set<String> _openedByPage = <String>{};
+
+  /// How many times each tab's view was rebuilt after its renderer was lost.
+  /// Part of the view's key, so a new number mounts a new view.
+  final Map<String, int> _generations = <String, int>{};
+
   static TabIdGenerator _sequentialIds() {
     final String base = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     int next = 0;
@@ -238,6 +265,85 @@ class TabsProvider extends ValueNotifier<TabsState> {
     return tab.id;
   }
 
+  /// Opens the tab for a window a page asked for. The tab's view is built as
+  /// that window. Null when [AppConstants.maxTabs] tabs are open or [opener]
+  /// is unknown. A window opened from a private tab is private.
+  String? openWindowTab({
+    required String openerTabId,
+    required int windowId,
+    Uri? url,
+  }) {
+    final int openerIndex = value.tabs.indexWhere(
+      (TabModel t) => t.id == openerTabId,
+    );
+    if (openerIndex < 0) {
+      return null;
+    }
+    if (value.tabs.length >= AppConstants.maxTabs) {
+      return null;
+    }
+    final TabModel tab = TabModel(
+      id: _newId(),
+      url: url?.toString() ?? '',
+      isIncognito: value.tabs[openerIndex].isIncognito,
+    );
+    // Recorded before the tab exists in the state, so the first build of its
+    // view already knows it is a window.
+    _pendingWindows[tab.id] = windowId;
+    _openedByPage.add(tab.id);
+    final List<TabModel> tabs = <TabModel>[...value.tabs, tab];
+    value = value.copyWith(
+      tabs: tabs,
+      activeIndex: tabs.length - 1,
+      live: <String>[...value.live, tab.id],
+    );
+    return tab.id;
+  }
+
+  /// True while [tabId] is a window waiting for its view. Such a tab has no
+  /// address yet but is not a blank tab.
+  bool hasPendingWindow(String tabId) => _pendingWindows.containsKey(tabId);
+
+  /// The page in [tabId] closed itself. Only a tab a page opened is closed.
+  void closeWindowTab(String tabId) {
+    if (_openedByPage.contains(tabId)) {
+      closeTab(tabId);
+    }
+  }
+
+  void _forgetWindow(String tabId) {
+    _pendingWindows.remove(tabId);
+    _openedByPage.remove(tabId);
+    _generations.remove(tabId);
+  }
+
+  /// How many times the view of [tabId] was rebuilt after losing its renderer.
+  int generationOf(String tabId) => _generations[tabId] ?? 0;
+
+  /// Throws away the view of [tabId] and builds a new one, which loads
+  /// [restoredState] if there is any and the tab's address if not. For a
+  /// view whose renderer is gone.
+  void remountView(String tabId, {Uint8List? restoredState}) {
+    if (!value.tabs.any((TabModel t) => t.id == tabId)) {
+      return;
+    }
+    _pendingWindows.remove(tabId);
+    _pendingRestore.remove(tabId);
+    if (restoredState != null) {
+      _pendingRestore[tabId] = restoredState;
+    }
+    _generations[tabId] = generationOf(tabId) + 1;
+    if (!value.isLive(tabId)) {
+      value = value.copyWith(live: <String>[...value.live, tabId]);
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// The page at [url] in [tabId] was refused for its certificate.
+  void showCertificateProblem(String tabId, Uri url, String detail) =>
+      _suggest(tabId, CertificateProblem(url, detail));
+
   /// Closes a tab. Closing the last one leaves a new blank tab. Closing the
   /// showing tab shows the one that takes its place.
   void closeTab(String id) {
@@ -247,6 +353,7 @@ class TabsProvider extends ValueNotifier<TabsState> {
     }
     unawaited(_engine.dispose(id));
     _pendingRestore.remove(id);
+    _forgetWindow(id);
     _remember(value.tabs[index]);
     final List<String> live = <String>[...value.live]..remove(id);
     final List<TabModel> tabs = <TabModel>[...value.tabs]..removeAt(index);
@@ -295,6 +402,8 @@ class TabsProvider extends ValueNotifier<TabsState> {
       _remember(tab);
     }
     _pendingRestore.clear();
+    _pendingWindows.clear();
+    _openedByPage.clear();
     final TabModel fresh = TabModel(id: _newId());
     value = TabsState(
       tabs: <TabModel>[fresh],
@@ -380,6 +489,7 @@ class TabsProvider extends ValueNotifier<TabsState> {
       viewMode: tab.viewMode,
       restoredState: _pendingRestore[tab.id],
       restoreScrollY: tab.scrollY,
+      windowId: _pendingWindows[tab.id],
     );
   }
 
@@ -427,6 +537,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
       unawaited(_engine.dispose(old.id));
     }
     _pendingRestore.clear();
+    _pendingWindows.clear();
+    _openedByPage.clear();
+    _generations.clear();
     final List<TabModel> tabs = snapshot.tabs.length > AppConstants.maxTabs
         ? snapshot.tabs.sublist(0, AppConstants.maxTabs)
         : snapshot.tabs;
@@ -446,6 +559,7 @@ class TabsProvider extends ValueNotifier<TabsState> {
   void handleEvent(TabEvent event) {
     // The view exists, so it has used any saved state it was given.
     _pendingRestore.remove(event.tabId);
+    _pendingWindows.remove(event.tabId);
     switch (event) {
       case PageStarted(:final Uri url):
         _apply(

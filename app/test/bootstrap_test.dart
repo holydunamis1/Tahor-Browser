@@ -25,6 +25,9 @@ void main() {
     fileStore: FakeFileStore(),
     httpClient: FakeHttpClient(),
     appInfo: FakeAppInfo(),
+    permissions: FakePermissions(),
+    fullscreen: FakeFullscreen(),
+    pdfRenderer: FakePdfRenderer(),
   );
 
   test('builds the dependencies over the platform services', () async {

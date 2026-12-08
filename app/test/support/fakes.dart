@@ -4,10 +4,15 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:tahorbrowser/core/contracts/app_info.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
+import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/contracts/external_launcher.dart';
 import 'package:tahorbrowser/core/contracts/file_store.dart';
+import 'package:tahorbrowser/core/contracts/fullscreen.dart';
 import 'package:tahorbrowser/core/contracts/key_value_store.dart';
 import 'package:tahorbrowser/core/contracts/local_database.dart';
+import 'package:tahorbrowser/core/contracts/pdf_viewer.dart';
+import 'package:tahorbrowser/core/contracts/permissions.dart';
+import 'package:tahorbrowser/core/models/site_setting.dart';
 import 'package:tahorbrowser/core/contracts/share.dart';
 
 /// A [KeyValueStore] in memory, with switches to simulate storage trouble.
@@ -74,6 +79,16 @@ class FakeBrowserEngine implements BrowserEngine {
 
   @override
   void setNavigationPolicy(NavigationPolicy policy) => this.policy = policy;
+
+  /// The host last given to [setHost].
+  EngineHost? host;
+
+  @override
+  void setHost(EngineHost? host) => this.host = host;
+
+  @override
+  Future<void> forgetCertificateDecisions(String tabId) async =>
+      calls.add('forgetCertificates $tabId');
 
   @override
   Widget buildTab(TabViewConfig config, TabEventSink sink) {
@@ -352,4 +367,66 @@ class FakeSiteDatabase implements LocalDatabase {
 
   @override
   Future<void> close() async => opened = false;
+}
+
+/// A [Permissions] with settable system answers; records what was asked.
+class FakePermissions implements Permissions {
+  /// The status per kind; a missing kind is [OsPermissionStatus.denied].
+  final Map<SitePermissionKind, OsPermissionStatus> statuses =
+      <SitePermissionKind, OsPermissionStatus>{};
+
+  /// What [request] changes a kind to, when it is not granted yet.
+  final Map<SitePermissionKind, OsPermissionStatus> onRequest =
+      <SitePermissionKind, OsPermissionStatus>{};
+
+  final List<SitePermissionKind> requested = <SitePermissionKind>[];
+  int settingsOpened = 0;
+
+  @override
+  Future<OsPermissionStatus> status(SitePermissionKind kind) async =>
+      statuses[kind] ?? OsPermissionStatus.denied;
+
+  @override
+  Future<OsPermissionStatus> request(SitePermissionKind kind) async {
+    requested.add(kind);
+    final OsPermissionStatus now = await status(kind);
+    if (now == OsPermissionStatus.denied) {
+      statuses[kind] = onRequest[kind] ?? OsPermissionStatus.denied;
+    }
+    return statuses[kind]!;
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
+/// A [FullscreenController] that records enter and exit.
+class FakeFullscreen implements FullscreenController {
+  final List<String> calls = <String>[];
+  bool _on = false;
+
+  @override
+  bool get isFullscreen => _on;
+
+  @override
+  Future<void> enter() async {
+    _on = true;
+    calls.add('enter');
+  }
+
+  @override
+  Future<void> exit() async {
+    _on = false;
+    calls.add('exit');
+  }
+}
+
+/// A [PdfRenderer] that opens nothing.
+class FakePdfRenderer implements PdfRenderer {
+  @override
+  Future<PdfDocumentSession> open(String filePath, {String? password}) async =>
+      throw const PdfOpenException(PdfOpenFailure.invalid, 'fake');
 }

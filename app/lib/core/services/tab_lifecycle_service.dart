@@ -142,6 +142,28 @@ class TabLifecycleService {
     await _engine.dispose(tabId);
   }
 
+  /// Rebuilds the view of [tabId] after its renderer was lost. The new view
+  /// restores the tab's last saved state when there is one, and otherwise
+  /// loads its address and scrolls back to where it was. A private tab has no
+  /// saved state and reloads its address.
+  Future<void> recover(String tabId) async {
+    final TabModel? tab = _tabs.value.tabs
+        .where((TabModel t) => t.id == tabId)
+        .firstOrNull;
+    if (tab == null) {
+      return;
+    }
+    final Uint8List? saved = tab.isBlank || tab.isIncognito
+        ? null
+        : await _guard.run<Uint8List?>(
+            'tab state',
+            () => _states.get(tab.stateKey ?? tab.id),
+            fallback: () => null,
+          );
+    await _engine.dispose(tabId);
+    _tabs.remountView(tabId, restoredState: saved);
+  }
+
   /// Takes a preview of the showing tab so the tab grid has a fresh picture of
   /// it. Gives up after [timeout]: opening the grid must not wait on a page.
   Future<void> captureActiveThumbnail({

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/app_scope.dart';
 import '../../core/constants/route_names.dart';
 import '../../core/constants/spacing.dart';
+import '../../core/models/permission_decision.dart';
 import '../../core/models/site_setting.dart';
 import '../../core/theme/theme_builder.dart';
 import '../../l10n/l10n_extensions.dart';
@@ -13,6 +14,8 @@ import '../core/section_header.dart';
 import '../icons/semantic_icons.dart';
 import '../settings/setting_choice_tile.dart';
 import '../settings/setting_switch.dart';
+
+export '../../core/models/permission_decision.dart';
 
 /// The sheet the shield opens: the site, then what can differ for it, which
 /// is JavaScript, ad blocking, desktop version, and the answers stored for
@@ -161,16 +164,6 @@ class SiteSettingsSheetBody extends StatelessWidget {
       },
     );
   }
-}
-
-/// A person's answer to a permission prompt.
-class PermissionDecision {
-  const PermissionDecision({required this.allow, required this.remember});
-
-  final bool allow;
-
-  /// True to store the answer for the site; false to apply it once.
-  final bool remember;
 }
 
 /// Asks whether [host] may use [kind]. Dismissing the prompt gives null, which

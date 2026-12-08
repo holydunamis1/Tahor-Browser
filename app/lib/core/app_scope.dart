@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'contracts/app_info.dart';
 import 'contracts/external_launcher.dart';
+import 'contracts/pdf_viewer.dart';
+import 'contracts/permissions.dart';
 import 'contracts/share.dart';
 import 'error/global_error_handler.dart';
 import 'blocklist/blocklist_service.dart';
@@ -13,6 +15,7 @@ import 'providers/settings_provider.dart';
 import 'providers/site_settings_provider.dart';
 import 'providers/tabs_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/engine_host_service.dart';
 import 'services/session_restore_service.dart';
 import 'services/url_policy_service.dart';
 import 'services/tab_lifecycle_service.dart';
@@ -42,6 +45,9 @@ class AppDependencies {
     required this.featureFlags,
     required this.adblock,
     required this.urlPolicy,
+    required this.engineHost,
+    required this.permissions,
+    required this.pdfRenderer,
   });
 
   final SettingsProvider settings;
@@ -62,6 +68,11 @@ class AppDependencies {
   final UrlPolicyService urlPolicy;
   final FeatureFlagsProvider featureFlags;
   final AdblockProvider adblock;
+
+  /// Answers the web view's dialogs, permissions, windows and warnings.
+  final EngineHostService engineHost;
+  final Permissions permissions;
+  final PdfRenderer pdfRenderer;
 
   /// Stops the background work. Called when the app goes away.
   void dispose() {
