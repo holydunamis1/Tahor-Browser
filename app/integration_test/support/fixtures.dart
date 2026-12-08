@@ -57,6 +57,28 @@ abstract final class Fixtures {
         '}, 300);});</script>',
   );
 
+  /// A page that shows an alert, a confirm and a prompt shortly after it has
+  /// loaded, then puts what it got back in its title: `done <confirm> <prompt>`.
+  static final String dialogsPage = page(
+    'Static',
+    body:
+        '<script>window.addEventListener("load", function () {'
+        'setTimeout(function () {'
+        'alert("hello");'
+        'var c = confirm("sure?");'
+        'var p = prompt("name?", "def");'
+        'document.title = "done " + c + " " + p;'
+        '}, 200);});</script>',
+  );
+
+  /// A page that is one link, filling the screen, to a page in a new window.
+  static final String openerPage = page(
+    'Opener',
+    body:
+        '<a href="/a" target="_blank" '
+        'style="display:block;height:100vh;font-size:40px">open</a>',
+  );
+
   static final Map<String, String> scripts = <String, String>{
     '/ads/blocked.js': 'window.adLoaded=true;',
     '/ok.js': 'window.okLoaded=true;',
@@ -70,6 +92,8 @@ abstract final class Fixtures {
   static final Map<String, String> pages = <String, String>{
     '/adpage': adPage,
     '/behavior': behaviorPage,
+    '/dialogs': dialogsPage,
+    '/opener': openerPage,
     '/a': page('Page A'),
     '/b': page('Page B'),
     '/tall1': tall('Tall 1'),
