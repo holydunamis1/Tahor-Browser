@@ -191,7 +191,8 @@ void main() {
         final StreamController<List<int>> body = StreamController<List<int>>(
           onListen: () => listened = true,
         );
-        addTearDown(body.close);
+        // Not awaited: a stream nobody listened to never finishes closing.
+        addTearDown(() => unawaited(body.close()));
         await expectLater(
           streaming(
             () => body.stream,
