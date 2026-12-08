@@ -36,9 +36,6 @@ class SiteSettingsProvider extends ChangeNotifier {
 
   SiteSetting forHost(String host) => service.get(host);
 
-  /// Every site with settings of its own, by host.
-  List<SiteSetting> get overrides => service.overrides;
-
   /// Sites that differ from the defaults.
   List<SiteSetting> get overrides => service.overrides;
 

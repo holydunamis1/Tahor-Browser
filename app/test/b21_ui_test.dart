@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/core/constants/route_names.dart';
 import 'package:tahorbrowser/core/error/error_taxonomy.dart';
-import 'package:tahorbrowser/core/contracts/pdf_viewer.dart';
+import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/models/site_setting.dart';
 import 'package:tahorbrowser/core/providers/tabs_provider.dart';
 import 'package:tahorbrowser/screens/about_screen.dart';
