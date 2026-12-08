@@ -187,15 +187,19 @@ void main() {
     test(
       'a length over the limit is refused before the body is read',
       () async {
-        bool read = false;
+        bool listened = false;
+        final StreamController<List<int>> body = StreamController<List<int>>(
+          onListen: () => listened = true,
+        );
+        addTearDown(body.close);
         await expectLater(
-          streaming(() {
-            read = true;
-            return chunks(<List<int>>[]);
-          }, contentLength: 1000).getWithProgress(url, maxBytes: 999),
+          streaming(
+            () => body.stream,
+            contentLength: 1000,
+          ).getWithProgress(url, maxBytes: 999),
           throwsA(isA<DownloadTooLarge>()),
         );
-        expect(read, isFalse);
+        expect(listened, isFalse);
       },
     );
 
