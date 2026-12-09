@@ -71,20 +71,19 @@ void main() {
   testWidgets('bytes that are not a PDF are refused as invalid', (
     WidgetTester tester,
   ) async {
-    await expectLater(
-      tester.runAsync(
-        () => const PdfrxPdfRenderer().openBytes(
-          Uint8List.fromList(utf8.encode('not a pdf at all')),
-        ),
-      ),
-      throwsA(
-        isA<PdfOpenException>().having(
-          (PdfOpenException e) => e.failure,
-          'failure',
-          PdfOpenFailure.invalid,
-        ),
-      ),
+    final PdfOpenFailure? failure = await tester.runAsync<PdfOpenFailure?>(
+      () async {
+        try {
+          await const PdfrxPdfRenderer().openBytes(
+            Uint8List.fromList(utf8.encode('not a pdf at all')),
+          );
+        } on PdfOpenException catch (e) {
+          return e.failure;
+        }
+        return null;
+      },
     );
+    expect(failure, PdfOpenFailure.invalid);
   });
 
   testWidgets('an address ending in .pdf opens the viewer, not the page', (

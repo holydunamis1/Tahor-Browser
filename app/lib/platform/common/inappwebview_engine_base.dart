@@ -609,9 +609,12 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
     }
   }
 
-  /// A typed address that is a PDF: nothing is loaded, the viewer opens.
+  /// A typed address that is a PDF: nothing is loaded, the viewer opens. This
+  /// runs while a view is being built (the address is checked in `build`), and
+  /// a route cannot be pushed during a build, so the host hears of it just
+  /// after.
   Uri? _showPdf(String tabId, Uri uri) {
-    _host?.openPdf(tabId, uri);
+    scheduleMicrotask(() => _host?.openPdf(tabId, uri));
     return null;
   }
 
