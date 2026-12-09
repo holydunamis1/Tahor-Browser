@@ -809,6 +809,8 @@ Run: branch `batch/b20`, commit `b20: callback contracts and adapters, Safe Brow
 
 ### B21. Site settings, PDF and About screens
 
+**As built (D-126 to D-128).** Beyond the list below: `widgets/pdf/pdf_pages_view.dart` (the zoomable column), `core/utils/pdf_layout.dart`, `core/services/pdf_fetch_service.dart`, `core/models`-free routing through a new `OpenPdf` navigation decision and `EngineHost.openPdf`, `RouteNames.siteSettings/about/licences/pdf`, and `LicencesScreen` inside `about_screen.dart`. The privacy and support links wait for B43 (the pages do not exist yet); the limitations note names no percentage. Dialogs, interstitials, banners, new windows and full screen were wired in B18 to B20, so B21 added only the Site settings menu row. Tests: `pdf_layout_test`, `pdf_fetch_service_test`, `b21_ui_test`, the streaming group in `http_client_adapter_test`, and `integration_test/pdf_test.dart`.
+
 - `app/lib/screens/site_settings_screen.dart`. Contains: the hosts with overrides, remove one or clear all with confirmation.
 - `app/lib/screens/pdf_screen.dart`. Contains: our own viewer (pages rendered through pdfrx's engine into a zoomable list) with a page indicator, share and open in system; remote PDFs are fetched to a cache file with progress through `http_client`.
 - `app/lib/screens/about_screen.dart`. Contains: version, privacy and support links, open-source licences (Flutter plus the blocklist attribution) and an honest limitations note (about 90% of Chrome's compatibility; some sign-in pages need your system browser). Restore purchases is added in B35.
