@@ -83,6 +83,13 @@ class SettingsScreen extends StatelessWidget {
                 value: settings.httpsOnly,
                 onChanged: deps.settings.setHttpsOnly,
               ),
+              SettingTile(
+                title: l10n.settingsSiteSettings,
+                glyph: AppIcons.globe,
+                onTap: () =>
+                    Navigator.of(context)
+                        .pushNamed<void>(RouteNames.siteSettings),
+              ),
               SectionHeader(l10n.settingsSearch),
               SettingChoiceTile<String>(
                 title: l10n.settingsSearchEngine,
@@ -93,6 +100,12 @@ class SettingsScreen extends StatelessWidget {
                     SettingChoice<String>(value: e.id, label: e.name),
                 ],
                 onChanged: deps.settings.setSearchEngine,
+              ),
+              SettingTile(
+                title: l10n.settingsAbout,
+                glyph: AppIcons.info,
+                onTap: () =>
+                    Navigator.of(context).pushNamed<void>(RouteNames.about),
               ),
             ],
           );

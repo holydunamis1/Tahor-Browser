@@ -5,4 +5,8 @@ abstract final class RouteNames {
   static const String settings = '/settings';
   static const String tabs = '/tabs';
   static const String adblock = '/adblock';
+  static const String siteSettings = '/site-settings';
+  static const String about = '/about';
+  static const String licences = '/licences';
+  static const String pdf = '/pdf';
 }

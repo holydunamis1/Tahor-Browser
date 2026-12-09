@@ -96,6 +96,10 @@ abstract interface class EngineHost {
   /// The certificate of [url] was refused and the page did not load.
   void certificateRefused(String tabId, Uri url, String detail);
 
+  /// The main frame of [tabId] was going to a PDF. The web view did not load
+  /// it; show it in the PDF viewer.
+  void openPdf(String tabId, Uri url);
+
   /// A page started loading in the main frame of [tabId].
   void pageStarted(String tabId);
 

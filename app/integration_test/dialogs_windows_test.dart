@@ -43,6 +43,11 @@ class ScriptedPresenter implements HostPresenter {
     required SitePermissionKind kind,
   }) async => null;
 
+  final List<Uri> pdfs = <Uri>[];
+
+  @override
+  void showPdf(Uri url) => pdfs.add(url);
+
   @override
   void pageRecovered() {}
 }

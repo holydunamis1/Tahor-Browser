@@ -80,6 +80,14 @@ final class OpenExternally extends NavigationDecision {
 }
 
 /// Load [uri] instead (for example the https version of an address).
+/// The address is a PDF. The web view does not load it; the PDF viewer opens
+/// it instead.
+final class OpenPdf extends NavigationDecision {
+  const OpenPdf(this.uri);
+
+  final Uri uri;
+}
+
 final class RedirectNavigation extends NavigationDecision {
   const RedirectNavigation(this.uri);
 

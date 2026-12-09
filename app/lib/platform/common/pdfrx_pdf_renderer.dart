@@ -10,18 +10,37 @@ class PdfrxPdfRenderer implements PdfRenderer {
   const PdfrxPdfRenderer();
 
   @override
-  Future<PdfDocumentSession> open(String filePath, {String? password}) async {
+  Future<PdfDocumentSession> open(String filePath, {String? password}) => _open(
+    (String? p) => PdfDocument.openFile(
+      filePath,
+      // Asked only if the file needs one; giving it once means a wrong
+      // password fails instead of asking forever.
+      passwordProvider: createSimplePasswordProvider(p),
+      firstAttemptByEmptyPassword: p == null,
+    ),
+    password,
+  );
+
+  @override
+  Future<PdfDocumentSession> openBytes(Uint8List bytes, {String? password}) =>
+      _open(
+        (String? p) => PdfDocument.openData(
+          bytes,
+          passwordProvider: createSimplePasswordProvider(p),
+          firstAttemptByEmptyPassword: p == null,
+          sourceName: 'page.pdf',
+        ),
+        password,
+      );
+
+  Future<PdfDocumentSession> _open(
+    Future<PdfDocument> Function(String? password) opener,
+    String? password,
+  ) async {
     // Safe to call again: it does nothing once initialized.
     await pdfrxFlutterInitialize();
     try {
-      final PdfDocument document = await PdfDocument.openFile(
-        filePath,
-        // Asked only if the file needs one; giving it once means a wrong
-        // password fails instead of asking forever.
-        passwordProvider: createSimplePasswordProvider(password),
-        firstAttemptByEmptyPassword: password == null,
-      );
-      return _PdfrxSession(document);
+      return _PdfrxSession(await opener(password));
     } on PdfPasswordException catch (e) {
       throw PdfOpenException(PdfOpenFailure.needsPassword, e.message);
     } on PdfException catch (e) {

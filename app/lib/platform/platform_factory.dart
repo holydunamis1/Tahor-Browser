@@ -47,7 +47,7 @@ class PlatformServices {
   final KeyValueStore keyValueStore;
   final LocalDatabase localDatabase;
   final FileStore fileStore;
-  final HttpClient httpClient;
+  final ProgressHttpClient httpClient;
   final AppInfo appInfo;
   final Permissions permissions;
   final FullscreenController fullscreen;

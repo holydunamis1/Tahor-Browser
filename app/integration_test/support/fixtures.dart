@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// Pages for the integration tests, kept as strings so none of them ships in
 /// the app. They are served from a loopback server because the app refuses to
@@ -56,6 +57,41 @@ abstract final class Fixtures {
         'navigator.userAgent.includes("X11") + " " + (location.search || "-");'
         '}, 300);});</script>',
   );
+
+  /// A small valid PDF: [pages] pages of 612 x 792 points, each with a black
+  /// square 200 points wide at 100, 100 from the bottom left.
+  static Uint8List pdf({required int pages}) {
+    final StringBuffer out = StringBuffer('%PDF-1.4\n');
+    final List<int> offsets = <int>[];
+    void object(String body) {
+      offsets.add(out.length);
+      out.write('${offsets.length} 0 obj\n$body\nendobj\n');
+    }
+
+    final List<String> kids = <String>[
+      for (int i = 0; i < pages; i++) '${3 + i * 2} 0 R',
+    ];
+    object('<< /Type /Catalog /Pages 2 0 R >>');
+    object('<< /Type /Pages /Kids [${kids.join(' ')}] /Count $pages >>');
+    const String content = '0 0 0 rg 100 100 200 200 re f';
+    for (int i = 0; i < pages; i++) {
+      object(
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+        '/Contents ${4 + i * 2} 0 R >>',
+      );
+      object('<< /Length ${content.length} >>\nstream\n$content\nendstream');
+    }
+    final int xref = out.length;
+    out.write('xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n');
+    for (final int offset in offsets) {
+      out.write('${offset.toString().padLeft(10, '0')} 00000 n \n');
+    }
+    out.write(
+      'trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\n'
+      'startxref\n$xref\n%%EOF\n',
+    );
+    return Uint8List.fromList(latin1.encode(out.toString()));
+  }
 
   /// A page that shows an alert, a confirm and a prompt shortly after it has
   /// loaded, then puts what it got back in its title: `done <confirm> <prompt>`.
@@ -137,6 +173,12 @@ class FixtureServer {
     if (path.startsWith('/p/') && path.endsWith('.gif')) {
       response.headers.contentType = ContentType('image', 'gif');
       response.add(Fixtures.gif);
+      response.close();
+      return;
+    }
+    if (path == '/doc.pdf') {
+      response.headers.contentType = ContentType('application', 'pdf');
+      response.add(Fixtures.pdf(pages: 3));
       response.close();
       return;
     }

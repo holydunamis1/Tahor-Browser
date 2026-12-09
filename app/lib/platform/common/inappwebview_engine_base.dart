@@ -399,6 +399,8 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
         }
       case BlockNavigation():
         break;
+      case OpenPdf(:final Uri uri):
+        _host?.openPdf(tabId, uri);
       case OpenExternally(:final Uri uri):
         unawaited(_openExternally(tabId, uri));
       case RedirectNavigation(:final Uri uri):
@@ -598,12 +600,22 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       );
       return switch (decision) {
         BlockNavigation() => null,
+        OpenPdf(uri: final Uri pdf) => _showPdf(tabId, pdf),
         RedirectNavigation(uri: final Uri redirected) => redirected,
         AllowNavigation() || OpenExternally() => uri,
       };
     } on Exception {
       return uri;
     }
+  }
+
+  /// A typed address that is a PDF: nothing is loaded, the viewer opens. This
+  /// runs while a view is being built (the address is checked in `build`), and
+  /// a route cannot be pushed during a build, so the host hears of it just
+  /// after.
+  Uri? _showPdf(String tabId, Uri uri) {
+    scheduleMicrotask(() => _host?.openPdf(tabId, uri));
+    return null;
   }
 
   @override

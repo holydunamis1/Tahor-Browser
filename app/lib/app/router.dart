@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/constants/route_names.dart';
+import '../screens/about_screen.dart';
 import '../screens/adblock_settings_screen.dart';
 import '../screens/browser_screen.dart';
+import '../screens/pdf_screen.dart';
 import '../screens/settings_screen.dart';
+import '../screens/site_settings_screen.dart';
 import '../screens/tabs_screen.dart';
 import '../widgets/core/app_page_route.dart';
 
@@ -28,6 +31,30 @@ abstract final class AppRoutes {
         return AppPageRoute<void>(
           settings: settings,
           builder: (BuildContext context) => const TabsScreen(),
+        );
+      case RouteNames.siteSettings:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const SiteSettingsScreen(),
+        );
+      case RouteNames.about:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const AboutScreen(),
+        );
+      case RouteNames.licences:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const LicencesScreen(),
+        );
+      case RouteNames.pdf:
+        final Object? url = settings.arguments;
+        if (url is! Uri) {
+          return null;
+        }
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => PdfScreen(url: url),
         );
       case RouteNames.settings:
         return AppPageRoute<void>(

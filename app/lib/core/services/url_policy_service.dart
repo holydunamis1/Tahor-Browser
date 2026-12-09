@@ -92,6 +92,18 @@ class UrlPolicyService {
   }
 
   NavigationDecision _web(NavigationRequest request, String scheme) {
+    final NavigationDecision decision = _webWithUpgrade(request, scheme);
+    // A PDF is shown by our viewer, not the web view. It is asked after the
+    // upgrade, so an `http` address is first sent to its secure version.
+    if (decision is AllowNavigation &&
+        request.isMainFrame &&
+        isPdfAddress(request.uri)) {
+      return OpenPdf(request.uri);
+    }
+    return decision;
+  }
+
+  NavigationDecision _webWithUpgrade(NavigationRequest request, String scheme) {
     if (scheme != 'http' || !request.isMainFrame || !_httpsOnly()) {
       return const AllowNavigation();
     }
@@ -166,7 +178,7 @@ class UrlPolicyService {
   static bool isEmbeddedBlock(Uri uri, int status) =>
       status == 403 && uri.host.toLowerCase() == 'accounts.google.com';
 
-  /// True when [uri] names a PDF by its file extension. Opening one in the
-  /// viewer comes with the viewer (B21); this only recognises it.
+  /// True when [uri] names a PDF by its file extension. A PDF at an address
+  /// without one (the type is only in the response) is not recognised.
   static bool isPdfAddress(Uri uri) => uri.path.toLowerCase().endsWith('.pdf');
 }
