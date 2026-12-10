@@ -1,6 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/models/js_dialog.dart';
 import 'package:tahorbrowser/core/models/permission_decision.dart';
 import 'package:tahorbrowser/core/models/site_setting.dart';

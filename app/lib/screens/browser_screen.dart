@@ -10,7 +10,6 @@ import '../core/contracts/engine_host.dart';
 import '../core/models/js_dialog.dart';
 import '../core/models/site_setting.dart';
 import '../core/models/tab_model.dart';
-import '../core/providers/find_provider.dart';
 import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
 import '../core/services/engine_host_service.dart';

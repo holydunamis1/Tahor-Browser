@@ -826,19 +826,15 @@ class _WebTabState extends State<_WebTab> {
   /// iPhone reports counts to the app instead of showing its own find bar.
   late final FindInteractionController _finder = FindInteractionController(
     onFindResultReceived:
-        (
-          FindInteractionController controller,
-          int activeMatchOrdinal,
-          int numberOfMatches,
-          bool isDoneCounting,
-        ) => widget.sink(
-          FindResult(
-            _tabId,
-            activeMatch: activeMatchOrdinal,
-            totalMatches: numberOfMatches,
-            isDone: isDoneCounting,
-          ),
-        ),
+        (_, int activeMatchOrdinal, int numberOfMatches, bool isDoneCounting) =>
+            widget.sink(
+              FindResult(
+                _tabId,
+                activeMatch: activeMatchOrdinal,
+                totalMatches: numberOfMatches,
+                isDone: isDoneCounting,
+              ),
+            ),
   );
 
   /// Set while a page loaded by address (not restored from state) should be

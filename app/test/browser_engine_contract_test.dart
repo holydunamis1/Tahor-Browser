@@ -12,6 +12,7 @@ String describeEvent(TabEvent e) => switch (e) {
   NavigationStateChanged() => 'navigation',
   ErrorOccurred() => 'error',
   HttpErrorReceived() => 'http error',
+  FindResult() => 'find',
 };
 
 /// Compiles only while every [NavigationDecision] subclass is handled.
@@ -36,6 +37,7 @@ void main() {
       const NavigationStateChanged('t', canGoBack: true, canGoForward: false),
       const ErrorOccurred('t', WebViewError.loadFailed()),
       HttpErrorReceived('t', url: url, statusCode: 403, isMainFrame: true),
+      const FindResult('t', activeMatch: 0, totalMatches: 1, isDone: true),
     ];
     expect(events.every((TabEvent e) => e.tabId == 't'), isTrue);
     expect(events.map(describeEvent).toSet().length, events.length);
