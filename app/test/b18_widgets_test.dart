@@ -367,13 +367,13 @@ void main() {
     ) async {
       final BuildContext context = await mount(tester);
       final List<String> seen = <String>[];
-      Future<void> open() => showImageMenu(
+      Future<void> open() => showLongPressMenu(
         context: context,
         imageUrl: 'https://img.example.com/a.png',
-        onOpen: () => seen.add('open'),
-        onOpenInNewTab: () => seen.add('tab'),
-        onCopyLink: () => seen.add('copy'),
-        onShare: () => seen.add('share'),
+        onOpen: (_) => seen.add('open'),
+        onOpenInNewTab: (_) => seen.add('tab'),
+        onCopyLink: (_) => seen.add('copy'),
+        onShare: (_) => seen.add('share'),
       );
 
       for (final (String label, String id) in <(String, String)>[

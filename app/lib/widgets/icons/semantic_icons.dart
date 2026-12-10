@@ -48,6 +48,10 @@ abstract final class AppIcons {
     regular: PhosphorIconsRegular.caretDown,
     bold: PhosphorIconsBold.caretDown,
   );
+  static const AppIconGlyph chevronUp = AppIconGlyph(
+    regular: PhosphorIconsRegular.caretUp,
+    bold: PhosphorIconsBold.caretUp,
+  );
   static const AppIconGlyph reload = AppIconGlyph(
     regular: PhosphorIconsRegular.arrowClockwise,
     bold: PhosphorIconsBold.arrowClockwise,

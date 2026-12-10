@@ -860,5 +860,65 @@
         "type": "String"
       }
     }
+  },
+  "menuFind": "Find in page",
+  "@menuFind": {
+    "description": "Browser menu item."
+  },
+  "menuPrint": "Print or save as PDF",
+  "@menuPrint": {
+    "description": "Browser menu item."
+  },
+  "findHint": "Find in page",
+  "@findHint": {
+    "description": "Hint in the find bar."
+  },
+  "findPrevious": "Previous match",
+  "@findPrevious": {
+    "description": "Find bar button."
+  },
+  "findNext": "Next match",
+  "@findNext": {
+    "description": "Find bar button."
+  },
+  "findClose": "Close find bar",
+  "@findClose": {
+    "description": "Find bar button."
+  },
+  "historySheetTitle": "History in this tab",
+  "@historySheetTitle": {
+    "description": "Title of the sheet opened by holding Back or Forward."
+  },
+  "linkMenuOpen": "Open link",
+  "@linkMenuOpen": {
+    "description": "Link menu row."
+  },
+  "linkMenuNewTab": "Open link in new tab",
+  "@linkMenuNewTab": {
+    "description": "Link menu row."
+  },
+  "linkMenuCopy": "Copy link",
+  "@linkMenuCopy": {
+    "description": "Link menu row."
+  },
+  "linkMenuShare": "Share link",
+  "@linkMenuShare": {
+    "description": "Link menu row."
+  },
+  "feedbackTabLimit": "Too many tabs are open",
+  "@feedbackTabLimit": {
+    "description": "Shown when a link cannot open in a new tab."
+  },
+  "findCount": "{current} of {total}",
+  "@findCount": {
+    "description": "Find bar counter, such as 3 of 12.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

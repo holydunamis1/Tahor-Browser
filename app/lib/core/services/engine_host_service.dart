@@ -35,6 +35,9 @@ abstract interface class HostPresenter {
   /// Shows the PDF at [url] in the PDF viewer.
   void showPdf(Uri url);
 
+  /// Offers what can be done with a long-pressed link or image.
+  void showPressMenu(LongPressTarget target);
+
   /// A tab's page was rebuilt after its renderer was lost.
   void pageRecovered();
 }
@@ -275,6 +278,13 @@ class EngineHostService implements EngineHost {
       return;
     }
     _presenter?.showPdf(url);
+  }
+
+  @override
+  void longPressed(LongPressTarget target) {
+    if (target.tabId == _tabs.activeTab.id) {
+      _presenter?.showPressMenu(target);
+    }
   }
 
   @override

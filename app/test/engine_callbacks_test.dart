@@ -87,10 +87,21 @@ void main() {
       expect(r.resources, isEmpty);
     });
 
-    test('a resource nobody asked about is never granted', () {
+    test('protected media is granted without asking about it', () {
+      final PermissionResponse r = permissionResponseFor(
+        <PermissionResourceType>[PermissionResourceType.PROTECTED_MEDIA_ID],
+        const <SitePermissionKind>{},
+      );
+      expect(r.action, PermissionResponseAction.GRANT);
+      expect(r.resources, <PermissionResourceType>[
+        PermissionResourceType.PROTECTED_MEDIA_ID,
+      ]);
+    });
+
+    test('a resource the app does not offer is never granted', () {
       final PermissionResponse r = permissionResponseFor(
         <PermissionResourceType>[
-          PermissionResourceType.PROTECTED_MEDIA_ID,
+          PermissionResourceType.MIDI_SYSEX,
           PermissionResourceType.CAMERA,
         ],
         <SitePermissionKind>{

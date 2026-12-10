@@ -65,6 +65,17 @@ class PermissionAsk {
   final List<SitePermissionKind> kinds;
 }
 
+/// A long press on a link, an image, or an image that is a link.
+@immutable
+class LongPressTarget {
+  const LongPressTarget({required this.tabId, this.link, this.image})
+    : assert(link != null || image != null);
+
+  final String tabId;
+  final Uri? link;
+  final Uri? image;
+}
+
 /// What the engine needs from the app while a page is waiting: an answer for
 /// a dialog or a permission, or a tab for a new window. The web view calls
 /// back into these and holds the page until the future completes, so every
@@ -99,6 +110,9 @@ abstract interface class EngineHost {
   /// The main frame of [tabId] was going to a PDF. The web view did not load
   /// it; show it in the PDF viewer.
   void openPdf(String tabId, Uri url);
+
+  /// The person pressed and held a link or an image.
+  void longPressed(LongPressTarget target);
 
   /// A page started loading in the main frame of [tabId].
   void pageStarted(String tabId);

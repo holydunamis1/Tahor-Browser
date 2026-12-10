@@ -5,17 +5,23 @@ import 'package:flutter/widgets.dart';
 import '../core/app_scope.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
+import '../core/contracts/browser_engine.dart';
+import '../core/contracts/engine_host.dart';
 import '../core/models/js_dialog.dart';
 import '../core/models/site_setting.dart';
 import '../core/models/tab_model.dart';
+import '../core/providers/find_provider.dart';
 import '../core/providers/site_settings_provider.dart';
 import '../core/providers/tabs_provider.dart';
 import '../core/services/engine_host_service.dart';
 import '../core/theme/theme_builder.dart';
 import '../l10n/l10n_extensions.dart';
 import '../widgets/browser/address_bar.dart';
+import '../widgets/browser/back_forward_sheet.dart';
 import '../widgets/browser/browser_menu_sheet.dart';
 import '../widgets/browser/browser_nav_bar.dart';
+import '../widgets/browser/find_bar.dart';
+import '../widgets/browser/image_long_press_menu.dart';
 import '../widgets/browser/js_alert_dialog.dart' as js_dialog;
 import '../widgets/browser/new_tab_page.dart';
 import '../widgets/browser/page_progress_bar.dart';
@@ -112,6 +118,57 @@ class _BrowserScreenState extends State<BrowserScreen>
   }
 
   @override
+  void showPressMenu(LongPressTarget target) {
+    final AppDependencies? deps = _deps;
+    // Not over another sheet or dialog.
+    if (!mounted ||
+        deps == null ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    unawaited(
+      showLongPressMenu(
+        context: context,
+        linkUrl: target.link?.toString(),
+        imageUrl: target.image?.toString(),
+        onOpen: (String url) => deps.tabs.navigate(url),
+        onOpenInNewTab: (String url) => _openInNewTab(deps, url),
+        onCopyLink: (String url) => unawaited(_copyLink(deps, url)),
+        onShare: (String url) {
+          final Uri? uri = Uri.tryParse(url);
+          if (uri != null) {
+            unawaited(deps.share.shareUrl(uri));
+          }
+        },
+      ),
+    );
+  }
+
+  /// Opens a link beside the showing tab; from a private tab it stays private.
+  void _openInNewTab(AppDependencies deps, String url) {
+    final String? opened = deps.tabs.openTab(
+      url: Uri.tryParse(url),
+      isIncognito: deps.tabs.activeTab.isIncognito,
+    );
+    if (opened == null && mounted) {
+      deps.feedback.show(context.l10n.feedbackTabLimit, isError: true);
+    }
+  }
+
+  Future<void> _showHistory(AppDependencies deps) async {
+    final String tabId = deps.tabs.activeTab.id;
+    final List<HistoryEntry> entries = await deps.engine.backForwardList(tabId);
+    if (!mounted || entries.isEmpty || deps.tabs.activeTab.id != tabId) {
+      return;
+    }
+    await showBackForwardSheet(
+      context: context,
+      entries: entries,
+      onSelected: (int index) => unawaited(deps.engine.goToIndex(tabId, index)),
+    );
+  }
+
+  @override
   void pageRecovered() {
     if (mounted) {
       _deps?.feedback.show(context.l10n.feedbackPageRecovered);
@@ -159,6 +216,14 @@ class _BrowserScreenState extends State<BrowserScreen>
         ),
       if (hasPage)
         MenuAction(
+          id: 'find',
+          label: l10n.menuFind,
+          glyph: AppIcons.search,
+          group: MenuGroup.quick,
+          onSelected: deps.find.open,
+        ),
+      if (hasPage)
+        MenuAction(
           id: 'copy-link',
           label: l10n.menuCopyLink,
           glyph: AppIcons.copy,
@@ -187,6 +252,14 @@ class _BrowserScreenState extends State<BrowserScreen>
               unawaited(deps.launcher.openInSystemBrowser(uri));
             }
           },
+        ),
+      if (hasPage)
+        MenuAction(
+          id: 'print',
+          label: l10n.menuPrint,
+          glyph: AppIcons.print,
+          group: MenuGroup.page,
+          onSelected: () => unawaited(deps.engine.printPage(tab.id)),
         ),
       if (hasPage && SiteSettingsProvider.hostOf(tab.url) != null)
         _desktopSiteAction(deps, SiteSettingsProvider.hostOf(tab.url)!),
@@ -275,17 +348,25 @@ class _BrowserScreenState extends State<BrowserScreen>
   @override
   Widget build(BuildContext context) {
     final AppDependencies deps = AppScope.of(context);
-    return ValueListenableBuilder<TabsState>(
-      valueListenable: deps.tabs,
-      builder: (BuildContext context, TabsState state, Widget? _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[deps.tabs, deps.find]),
+      builder: (BuildContext context, Widget? _) {
+        final TabsState state = deps.tabs.value;
+        final bool finding = deps.find.value.isOpen;
         final TabModel tab = state.activeTab;
         final TabRuntime runtime = state.activeRuntime;
         return PopScope(
           // With history, Back goes back in the page; at the start of the
           // history it leaves the app.
-          canPop: !runtime.canGoBack,
+          canPop: !runtime.canGoBack && !finding,
           onPopInvokedWithResult: (bool didPop, Object? result) {
-            if (!didPop) {
+            if (didPop) {
+              return;
+            }
+            // Back closes the find bar before it moves the page.
+            if (finding) {
+              deps.find.close();
+            } else {
               deps.tabs.goBack();
             }
           },
@@ -329,25 +410,31 @@ class _BrowserScreenState extends State<BrowserScreen>
               runtime: runtime,
               deps: deps,
             ),
-            bottom: BrowserNavBar(
-              tabsButton: TabCountButton(
-                count: state.tabs.length,
-                onTap: () => unawaited(_openTabs(deps)),
-              ),
-              canGoBack: runtime.canGoBack,
-              canGoForward: runtime.canGoForward,
-              isLoading: runtime.isLoading,
-              onBack: deps.tabs.goBack,
-              onForward: deps.tabs.goForward,
-              onReload: deps.tabs.reload,
-              onStop: deps.tabs.stop,
-              onMenu: () => unawaited(
-                showBrowserMenu(
-                  context: context,
-                  actions: _menuActions(context, deps, tab, runtime),
-                ),
-              ),
-            ),
+            bottomBehavior: finding
+                ? BottomChromeBehavior.stayAboveKeyboard
+                : BottomChromeBehavior.hideWithKeyboard,
+            bottom: finding
+                ? FindBar(find: deps.find)
+                : BrowserNavBar(
+                    tabsButton: TabCountButton(
+                      count: state.tabs.length,
+                      onTap: () => unawaited(_openTabs(deps)),
+                    ),
+                    canGoBack: runtime.canGoBack,
+                    canGoForward: runtime.canGoForward,
+                    isLoading: runtime.isLoading,
+                    onBack: deps.tabs.goBack,
+                    onForward: deps.tabs.goForward,
+                    onReload: deps.tabs.reload,
+                    onStop: deps.tabs.stop,
+                    onShowHistory: () => unawaited(_showHistory(deps)),
+                    onMenu: () => unawaited(
+                      showBrowserMenu(
+                        context: context,
+                        actions: _menuActions(context, deps, tab, runtime),
+                      ),
+                    ),
+                  ),
           ),
         );
       },

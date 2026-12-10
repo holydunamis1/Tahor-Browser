@@ -176,6 +176,51 @@ final class ErrorOccurred extends TabEvent {
   final bool isMainFrame;
 }
 
+/// Where a find-in-page search stands.
+final class FindResult extends TabEvent {
+  const FindResult(
+    super.tabId, {
+    required this.activeMatch,
+    required this.totalMatches,
+    required this.isDone,
+  });
+
+  /// The highlighted match, counted from zero.
+  final int activeMatch;
+  final int totalMatches;
+
+  /// False while the web view is still counting.
+  final bool isDone;
+}
+
+/// One page in a tab's back/forward history.
+@immutable
+class HistoryEntry {
+  const HistoryEntry({
+    required this.index,
+    required this.url,
+    required this.title,
+    required this.isCurrent,
+  });
+
+  /// Position in the history, oldest first.
+  final int index;
+  final Uri url;
+  final String title;
+  final bool isCurrent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HistoryEntry &&
+      other.index == index &&
+      other.url == url &&
+      other.title == title &&
+      other.isCurrent == isCurrent;
+
+  @override
+  int get hashCode => Object.hash(index, url, title, isCurrent);
+}
+
 /// Network blocking rules for the web views, in WebKit's rule shape
 /// (`trigger` and `action`). Each platform's compiler decides what goes in.
 @immutable
@@ -253,6 +298,26 @@ abstract interface class BrowserEngine {
   Future<void> goForward(String tabId);
   Future<void> reload(String tabId);
   Future<void> stop(String tabId);
+
+  /// Highlights every match of [query] in the page and reports the count as
+  /// [FindResult] events. An empty query clears the highlights.
+  Future<void> findAll(String tabId, String query);
+
+  /// Moves the highlight to the next or the previous match.
+  Future<void> findNext(String tabId, {required bool forward});
+
+  /// Removes the find highlights.
+  Future<void> clearMatches(String tabId);
+
+  /// Opens the system's print dialog for the page (which can save as PDF).
+  Future<void> printPage(String tabId);
+
+  /// The tab's session history, oldest first. Empty when there is no live
+  /// view.
+  Future<List<HistoryEntry>> backForwardList(String tabId);
+
+  /// Jumps to the history entry at [index] of [backForwardList].
+  Future<void> goToIndex(String tabId, int index);
 
   /// Releases the web view of a tab.
   Future<void> dispose(String tabId);

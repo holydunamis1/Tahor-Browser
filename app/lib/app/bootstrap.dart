@@ -11,6 +11,7 @@ import '../core/constants/app_constants.dart';
 import '../core/error/error_taxonomy.dart';
 import '../core/models/app_settings.dart';
 import '../core/error/global_error_handler.dart';
+import '../core/providers/find_provider.dart';
 import '../core/providers/adblock_provider.dart';
 import '../core/providers/feature_flags_provider.dart';
 import '../core/providers/feedback_provider.dart';
@@ -149,6 +150,7 @@ Future<AppDependencies> bootstrap({
     lifecycle: lifecycle,
   );
   services.engine.setHost(engineHost);
+  final FindProvider find = FindProvider(engine: services.engine, tabs: tabs);
   final SessionRestoreService sessionRestore = SessionRestoreService(
     tabs: tabs,
     store: services.keyValueStore,
@@ -182,6 +184,8 @@ Future<AppDependencies> bootstrap({
     adblock: adblock,
     urlPolicy: urlPolicy,
     engineHost: engineHost,
+    engine: services.engine,
+    find: find,
     permissions: services.permissions,
     pdfRenderer: services.pdfRenderer,
     pdfFetch: PdfFetchService(services.httpClient),
