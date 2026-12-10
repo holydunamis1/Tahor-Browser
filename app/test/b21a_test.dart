@@ -181,6 +181,7 @@ void main() {
       final TestApp app = await TestApp.pump(tester);
       final TabsProvider tabs = app.deps.tabs;
       final String first = tabs.activeTab.id;
+      tabs.handleEvent(PageStarted(first, Uri.parse('https://a.example/')));
       final String second = tabs.openTab(url: Uri.parse('https://b.example/'))!;
       tabs.showCertificateProblem(
         first,
