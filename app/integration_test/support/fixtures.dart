@@ -115,6 +115,28 @@ abstract final class Fixtures {
         'style="display:block;height:100vh;font-size:40px">open</a>',
   );
 
+  /// A page with three of one word, for find in page.
+  static final String wordsPage = page(
+    'Words',
+    body: '<p>cat one</p><p>cat two</p><p>cat three</p>',
+  );
+
+  /// A page that is one link, filling the screen.
+  static final String holdLinkPage = page(
+    'Hold link',
+    body:
+        '<a href="/a" style="display:block;height:100vh;font-size:40px">'
+        'hold</a>',
+  );
+
+  /// A page that is one image that is also a link, filling the screen.
+  static final String holdImagePage = page(
+    'Hold image',
+    body:
+        '<a href="/a"><img src="/p/held.gif" '
+        'style="display:block;width:100vw;height:100vh"></a>',
+  );
+
   static final Map<String, String> scripts = <String, String>{
     '/ads/blocked.js': 'window.adLoaded=true;',
     '/ok.js': 'window.okLoaded=true;',
@@ -130,6 +152,9 @@ abstract final class Fixtures {
     '/behavior': behaviorPage,
     '/dialogs': dialogsPage,
     '/opener': openerPage,
+    '/words': wordsPage,
+    '/hold-link': holdLinkPage,
+    '/hold-image': holdImagePage,
     '/a': page('Page A'),
     '/b': page('Page B'),
     '/tall1': tall('Tall 1'),
