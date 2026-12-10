@@ -65,7 +65,7 @@ void main() {
       () =>
           tabs.activeTab.url == server.uri(path).toString() &&
           !tabs.value.activeRuntime.isLoading &&
-          tabs.activeTab.title.isNotEmpty,
+          (tabs.activeTab.title ?? '').isNotEmpty,
       what: '$path to load',
     );
     await pumpFor(tester, const Duration(seconds: 1));
