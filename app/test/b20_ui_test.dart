@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
@@ -190,6 +191,39 @@ void main() {
         app.engine.builtConfigs.where((TabViewConfig c) => c.windowId == 7),
         isNotEmpty,
       );
+    });
+
+    appTest('a window keeps its view when its first report is not a start', (
+      WidgetTester tester,
+    ) async {
+      final TestApp app = await TestApp.pump(tester);
+      final String opener = app.deps.tabs.value.activeTab.id;
+      await app.deps.engineHost.openWindow(
+        NewWindowRequest(
+          openerTabId: opener,
+          windowId: 7,
+          url: null,
+          hasGesture: true,
+        ),
+      );
+      final String window = app.deps.tabs.value.activeTab.id;
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey<String>('view-$window')), findsOneWidget);
+
+      // Progress or a title can arrive before the page start. The tab is
+      // still blank, but its view must not be thrown away for the start page.
+      app.deps.tabs.handleEvent(ProgressChanged(window, 0.3));
+      await tester.pumpAndSettle();
+      expect(app.deps.tabs.hasPendingWindow(window), isFalse);
+      expect(app.deps.tabs.value.activeTab.isBlank, isTrue);
+      expect(find.byKey(ValueKey<String>('view-$window')), findsOneWidget);
+      expect(find.byType(NewTabPage), findsNothing);
+
+      // A tab the person opened themselves is still blank without a view.
+      app.deps.tabs.closeTab(window);
+      app.deps.tabs.openTab();
+      await tester.pumpAndSettle();
+      expect(find.byType(NewTabPage), findsOneWidget);
     });
 
     appTest('a lost renderer rebuilds the view and says so', (
