@@ -964,12 +964,22 @@ class _WebTabState extends State<_WebTab> {
     }
   }
 
-  /// True once the web view has reported a load itself.
-  bool _sawLoad = false;
+  /// The last real page (not the blank one a window starts as) reported as
+  /// started, and whether a real page has been reported as finished.
+  String? _startedUrl;
+  bool _finished = false;
+
+  static bool _isBlank(WebUri? url) {
+    final String text = url?.toString() ?? '';
+    return text.isEmpty || text == 'about:blank';
+  }
 
   void _handleLoadStart(InAppWebViewController controller, WebUri? url) {
     if (url != null) {
-      _sawLoad = true;
+      if (!_isBlank(url)) {
+        _startedUrl = url.toString();
+        _finished = false;
+      }
       widget.engine._host?.pageStarted(_tabId);
       widget.sink(PageStarted(_tabId, url));
       unawaited(
@@ -988,7 +998,9 @@ class _WebTabState extends State<_WebTab> {
       return;
     }
     if (url != null) {
-      _sawLoad = true;
+      if (!_isBlank(url)) {
+        _finished = true;
+      }
       widget.sink(PageFinished(_tabId, url));
     }
     unawaited(widget.engine._runPageScript(controller, url));
@@ -1009,34 +1021,34 @@ class _WebTabState extends State<_WebTab> {
 
   /// A window a page opened starts loading as soon as its view exists, which
   /// can be before this side is listening, so the web view's first reports
-  /// are lost and the tab would stay blank. When none has come, what the view
-  /// is showing is read back and reported as if it had just happened.
+  /// can be lost and the tab would stay blank. Until a real page has been
+  /// reported as finished, what the view shows is read back every quarter of
+  /// a second, for up to fifteen seconds, and reported as if it had just
+  /// happened.
   Future<void> _catchUpWindow(InAppWebViewController controller) async {
-    for (int i = 0; i < 40; i++) {
+    for (int i = 0; i < 60; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted || _sawLoad) {
+      if (!mounted || _finished) {
         return;
       }
       try {
         final WebUri? url = await controller.getUrl();
-        if (url == null || url.toString() == 'about:blank') {
+        if (url == null || _isBlank(url)) {
           continue;
         }
-        if (!mounted || _sawLoad) {
+        if (!mounted || _finished) {
           return;
         }
-        _handleLoadStart(controller, url);
-        for (int j = 0; j < 40 && mounted; j++) {
-          if (!await controller.isLoading()) {
-            break;
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (_startedUrl != url.toString()) {
+          _handleLoadStart(controller, url);
         }
-        if (!mounted) {
+        if (await controller.isLoading()) {
+          continue;
+        }
+        if (!mounted || _finished) {
           return;
         }
-        final WebUri? done = await controller.getUrl();
-        await _handleLoadStop(controller, done ?? url);
+        await _handleLoadStop(controller, url);
         if (!mounted) {
           return;
         }
