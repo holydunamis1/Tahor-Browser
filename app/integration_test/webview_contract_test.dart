@@ -59,18 +59,31 @@ void main() {
     try {
       await load(tester, tabs, '/script-open');
       await tester.tapAt(tester.getCenter(find.byType(InAppWebView).first));
-      await pumpUntil(
-        tester,
-        () => tabs.value.tabs.length == 2,
-        what: 'a tab for the window the script opened',
-      );
-      await pumpUntil(
-        tester,
-        () => tabs.activeTab.title == 'Page A',
-        what: () =>
-            'the new window to load its page; tabs: ${describe(tabs)}; '
-            'requested: ${server.requested}',
-      );
+      // What the tab list looked like, each time it changed, for the failure
+      // message: a lost window shows up as a tab that appears and goes.
+      final List<String> timeline = <String>[];
+      final Stopwatch clock = Stopwatch()..start();
+      String last = '';
+      bool opened = false;
+      while (clock.elapsed < const Duration(seconds: 30) && !opened) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final String now = describe(tabs);
+        if (now != last) {
+          last = now;
+          timeline.add('${clock.elapsedMilliseconds}ms $now');
+        }
+        opened =
+            tabs.value.tabs.length == 2 && tabs.activeTab.title == 'Page A';
+      }
+      if (!opened) {
+        for (final String line in timeline) {
+          // ignore: avoid_print
+          print('error: window-diag $line');
+        }
+        // ignore: avoid_print
+        print('error: window-diag requested ${server.requested}');
+      }
+      expect(opened, isTrue, reason: 'the new window loaded its page');
     } finally {
       await app.shutDown(tester);
     }
