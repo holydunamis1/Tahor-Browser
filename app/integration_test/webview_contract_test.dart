@@ -31,6 +31,13 @@ void main() {
 
   setUp(() => LiveApp.resetStorage(platform));
 
+  String describe(TabsProvider tabs) => tabs.value.tabs
+      .map(
+        (t) =>
+            '${t.id}[${t.url}|${t.title}|active=${t.id == tabs.activeTab.id}]',
+      )
+      .join(', ');
+
   Future<void> load(WidgetTester tester, TabsProvider tabs, String path) async {
     tabs.navigate(server.uri(path).toString());
     await pumpUntil(
@@ -60,7 +67,9 @@ void main() {
       await pumpUntil(
         tester,
         () => tabs.activeTab.title == 'Page A',
-        what: 'the new window to load its page',
+        what: () =>
+            'the new window to load its page; tabs: ${describe(tabs)}; '
+            'requested: ${server.requested}',
       );
     } finally {
       await app.shutDown(tester);
