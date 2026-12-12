@@ -36,6 +36,12 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>A website can use your camera, for example for a video call, only if you allow it.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>A website can use your location, for example to show places near you, only if you allow it and only while you are using the browser.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A website can use your microphone, for example for a call or a voice message, only if you allow it.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
