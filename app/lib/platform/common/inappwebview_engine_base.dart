@@ -953,6 +953,84 @@ class _WebTabState extends State<_WebTab> {
     }
   }
 
+  /// True once the web view has reported a load itself.
+  bool _sawLoad = false;
+
+  void _handleLoadStart(InAppWebViewController controller, WebUri? url) {
+    if (url != null) {
+      _sawLoad = true;
+      widget.engine._host?.pageStarted(_tabId);
+      widget.sink(PageStarted(_tabId, url));
+      unawaited(
+        widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
+      );
+    }
+    unawaited(widget.engine._runPageScript(controller, url));
+  }
+
+  Future<void> _handleLoadStop(
+    InAppWebViewController controller,
+    WebUri? url,
+  ) async {
+    await _endRefreshing();
+    if (url != null) {
+      _sawLoad = true;
+      widget.sink(PageFinished(_tabId, url));
+    }
+    unawaited(widget.engine._runPageScript(controller, url));
+    await _emitNavigationState(controller, url);
+    await _emitFavicon(controller);
+    final double? scroll = _scrollAfterLoad;
+    if (scroll != null) {
+      _scrollAfterLoad = null;
+      try {
+        await controller.evaluateJavascript(
+          source: ScrollScripts.restore(scroll),
+        );
+      } on Exception {
+        // The page went away; there is nothing to scroll.
+      }
+    }
+  }
+
+  /// A window a page opened starts loading as soon as its view exists, which
+  /// can be before this side is listening, so the web view's first reports
+  /// are lost and the tab would stay blank. When none has come, what the view
+  /// is showing is read back and reported as if it had just happened.
+  Future<void> _catchUpWindow(InAppWebViewController controller) async {
+    for (int i = 0; i < 40; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || _sawLoad) {
+        return;
+      }
+      try {
+        final WebUri? url = await controller.getUrl();
+        if (url == null || url.toString() == 'about:blank') {
+          continue;
+        }
+        if (_sawLoad) {
+          return;
+        }
+        _handleLoadStart(controller, url);
+        for (int j = 0; j < 40 && mounted; j++) {
+          if (!await controller.isLoading()) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        if (!mounted) {
+          return;
+        }
+        final WebUri? done = await controller.getUrl();
+        await _handleLoadStop(controller, done ?? url);
+        widget.sink(TitleChanged(_tabId, await controller.getTitle()));
+        return;
+      } on Exception {
+        return;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final Uri? initial = _initialAddress;
@@ -976,37 +1054,12 @@ class _WebTabState extends State<_WebTab> {
         if (saved != null) {
           unawaited(_restoreSavedState(controller, saved));
         }
-      },
-      onLoadStart: (InAppWebViewController controller, WebUri? url) {
-        if (url != null) {
-          widget.engine._host?.pageStarted(_tabId);
-          widget.sink(PageStarted(_tabId, url));
-          unawaited(
-            widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
-          );
-        }
-        unawaited(widget.engine._runPageScript(controller, url));
-      },
-      onLoadStop: (InAppWebViewController controller, WebUri? url) async {
-        await _endRefreshing();
-        if (url != null) {
-          widget.sink(PageFinished(_tabId, url));
-        }
-        unawaited(widget.engine._runPageScript(controller, url));
-        await _emitNavigationState(controller, url);
-        await _emitFavicon(controller);
-        final double? scroll = _scrollAfterLoad;
-        if (scroll != null) {
-          _scrollAfterLoad = null;
-          try {
-            await controller.evaluateJavascript(
-              source: ScrollScripts.restore(scroll),
-            );
-          } on Exception {
-            // The page went away; there is nothing to scroll.
-          }
+        if (window != null) {
+          unawaited(_catchUpWindow(controller));
         }
       },
+      onLoadStart: _handleLoadStart,
+      onLoadStop: _handleLoadStop,
       onProgressChanged: (InAppWebViewController controller, int progress) {
         widget.sink(ProgressChanged(_tabId, progress / 100));
         if (progress >= 100) {
