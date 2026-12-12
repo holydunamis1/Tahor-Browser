@@ -172,7 +172,75 @@ if os.path.isdir(WF):
             if not re.search(r"@[0-9a-f]{40}$", ref):
                 fail(f"{fp}: action '{ref}' must be pinned to a full commit SHA")
 
-# ADDED IN B22: permission allowlist and forbidden Info.plist keys
+# ------------------------------------------------ permission allowlist (B22)
+# What each batch is allowed to declare. A permission that is not here fails
+# the build, so a plugin or a change cannot add one without a decision.
+ANDROID_PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.CAMERA",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+}
+# Hardware that those permissions imply, which must never be required.
+OPTIONAL_FEATURES = {
+    "android.hardware.camera",
+    "android.hardware.camera.autofocus",
+    "android.hardware.microphone",
+    "android.hardware.location",
+    "android.hardware.location.gps",
+    "android.hardware.location.network",
+}
+PLIST_USAGE_KEYS = {
+    "NSCameraUsageDescription",
+    "NSMicrophoneUsageDescription",
+    "NSLocationWhenInUseUsageDescription",
+}
+# Keys Apple rejects in an app that holds the default-browser entitlement
+# (https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser).
+FORBIDDEN_PLIST_KEYS = {
+    "NSPhotoLibraryUsageDescription",
+    "NSLocationAlwaysUsageDescription",
+    "NSLocationAlwaysAndWhenInUseUsageDescription",
+    "NSHomeKitUsageDescription",
+    "NSBluetoothAlwaysUsageDescription",
+    "NSHealthShareUsageDescription",
+    "NSHealthUpdateUsageDescription",
+}
+MANIFEST = os.path.join(APP, "android", "app", "src", "main", "AndroidManifest.xml")
+try:
+    manifest = open(MANIFEST, encoding="utf8").read()
+    manifest = re.sub(r"<!--.*?-->", "", manifest, flags=re.S)
+    declared = set(re.findall(r'<uses-permission[^>]*android:name="([^"]+)"', manifest))
+    for extra in sorted(declared - ANDROID_PERMISSIONS):
+        fail(f"{MANIFEST}: permission '{extra}' is not in the allowlist")
+    for missing in sorted(ANDROID_PERMISSIONS - declared):
+        fail(f"{MANIFEST}: permission '{missing}' is on the allowlist but not declared")
+    features = {}
+    for tag in re.findall(r"<uses-feature\b[^>]*>", manifest):
+        name = re.search(r'android:name="([^"]+)"', tag)
+        req = re.search(r'android:required="([^"]+)"', tag)
+        if name:
+            features[name.group(1)] = req.group(1) if req else "true"
+    for feature in sorted(OPTIONAL_FEATURES):
+        if features.get(feature) != "false":
+            fail(f"{MANIFEST}: uses-feature '{feature}' must be declared with required=\"false\"")
+except OSError:
+    fail(f"{MANIFEST} is missing")
+PLIST = os.path.join(APP, "ios", "Runner", "Info.plist")
+try:
+    plist = open(PLIST, encoding="utf8").read()
+    plist_keys = set(re.findall(r"<key>([^<]+)</key>", plist))
+    for key in sorted(plist_keys & FORBIDDEN_PLIST_KEYS):
+        fail(f"{PLIST}: '{key}' is forbidden with the default-browser entitlement")
+    for key in sorted({k for k in plist_keys if k.endswith("UsageDescription")} - PLIST_USAGE_KEYS):
+        fail(f"{PLIST}: usage description '{key}' is not in the allowlist")
+    for key in sorted(PLIST_USAGE_KEYS - plist_keys):
+        fail(f"{PLIST}: usage description '{key}' is on the allowlist but missing")
+except OSError:
+    fail(f"{PLIST} is missing")
+
 # ADDED IN B36: AdRequest( guard
 # ADDED IN B37: hardcoded-string check
 # ADDED IN B45: merged-manifest audit

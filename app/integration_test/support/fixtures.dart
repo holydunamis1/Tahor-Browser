@@ -137,6 +137,24 @@ abstract final class Fixtures {
         'style="display:block;width:100vw;height:100vh"></a>',
   );
 
+  /// A page that is one block, filling the screen, that opens a window with
+  /// `window.open` when tapped.
+  static final String scriptOpenPage = page(
+    'Script opener',
+    body:
+        '<div style="height:100vh;font-size:40px" '
+        'onclick="window.open(\'/a\')">open</div>',
+  );
+
+  /// A page that is one block, filling the screen, that asks for full screen
+  /// when tapped.
+  static final String fullscreenPage = page(
+    'Full screen',
+    body:
+        '<div style="height:100vh;font-size:40px" '
+        'onclick="document.documentElement.requestFullscreen()">full</div>',
+  );
+
   static final Map<String, String> scripts = <String, String>{
     '/ads/blocked.js': 'window.adLoaded=true;',
     '/ok.js': 'window.okLoaded=true;',
@@ -152,6 +170,8 @@ abstract final class Fixtures {
     '/behavior': behaviorPage,
     '/dialogs': dialogsPage,
     '/opener': openerPage,
+    '/script-open': scriptOpenPage,
+    '/fullscreen': fullscreenPage,
     '/words': wordsPage,
     '/hold-link': holdLinkPage,
     '/hold-image': holdImagePage,

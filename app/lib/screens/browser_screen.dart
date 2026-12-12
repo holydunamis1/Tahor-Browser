@@ -466,8 +466,7 @@ class _PageArea extends StatelessWidget {
         Positioned.fill(child: ColoredBox(color: theme.palette.bgPrimary)),
         for (final TabModel t in state.tabs)
           // A window a page opened has no address yet but already has a view.
-          if (state.isLive(t.id) &&
-              (!t.isBlank || deps.tabs.hasPendingWindow(t.id)))
+          if (state.isLive(t.id) && (!t.isBlank || deps.tabs.isWindowTab(t.id)))
             Positioned.fill(
               // A new generation mounts a new view, for a tab whose renderer
               // was lost.
@@ -482,7 +481,7 @@ class _PageArea extends StatelessWidget {
                 ),
               ),
             ),
-        if (tab.isBlank && !deps.tabs.hasPendingWindow(tab.id))
+        if (tab.isBlank && !deps.tabs.isWindowTab(tab.id))
           Positioned.fill(child: NewTabPage()),
         if (state.suggestionOf(tab.id) case final HttpsUnavailable s)
           Positioned.fill(

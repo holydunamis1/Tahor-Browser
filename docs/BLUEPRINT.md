@@ -839,6 +839,8 @@ Modified: `AndroidManifest.xml` (adds `CAMERA`, `RECORD_AUDIO`, `MODIFY_AUDIO_SE
 
 Run: branch `batch/b22`, commit `b22: manifest, plist and contract tests`.
 
+**As built:** the checks are in `tool/ci_checks.sh` and `app/test/platform_declarations_test.dart`; the contract test is `integration_test/webview_contract_test.dart` (`window.open`, full screen), with the dialogs, windows, find and history already covered by `dialogs_windows_test` and `page_tools_test`; a file input and `window.print()` are not exercised (D-132).
+
 ### B22a. Incoming links and default browser
 
 Verified: Android lists a browser through an `ACTION_VIEW` intent filter with `DEFAULT` and `BROWSABLE` categories and `http` and `https` schemes, and `RoleManager.ROLE_BROWSER` requests the role; Apple requires `http` and `https` in `Info.plist` and the managed entitlement; Flutter's own deep-link handling must be switched off so the full URL reaches our code (section 2). The generated iOS project uses a `SceneDelegate`, so incoming URLs arrive through the scene delegate's open-URL and continue-activity callbacks as well as `AppDelegate`; both are wired to the channel.

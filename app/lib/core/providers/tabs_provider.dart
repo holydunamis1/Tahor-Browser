@@ -307,6 +307,12 @@ class TabsProvider extends ValueNotifier<TabsState> {
   /// address yet but is not a blank tab.
   bool hasPendingWindow(String tabId) => _pendingWindows.containsKey(tabId);
 
+  /// True for a tab a page opened as a window, for as long as it exists. Its
+  /// view must stay mounted even while the tab has no address: the window's
+  /// first reports can be about progress or the title, before any page start,
+  /// and a view that is unmounted at that point is lost for good.
+  bool isWindowTab(String tabId) => _openedByPage.contains(tabId);
+
   /// The page in [tabId] closed itself. Only a tab a page opened is closed.
   void closeWindowTab(String tabId) {
     if (_openedByPage.contains(tabId)) {

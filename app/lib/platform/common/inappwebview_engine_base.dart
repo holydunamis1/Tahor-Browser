@@ -923,8 +923,16 @@ class _WebTabState extends State<_WebTab> {
     InAppWebViewController controller,
     Uri? url,
   ) async {
+    // A disposed controller throws an assertion, not an exception, so every
+    // call is preceded by a check that the view is still there.
+    if (!mounted) {
+      return;
+    }
     try {
       final bool back = await controller.canGoBack();
+      if (!mounted) {
+        return;
+      }
       final bool forward = await controller.canGoForward();
       widget.sink(
         NavigationStateChanged(
@@ -940,6 +948,9 @@ class _WebTabState extends State<_WebTab> {
   }
 
   Future<void> _emitFavicon(InAppWebViewController controller) async {
+    if (!mounted) {
+      return;
+    }
     try {
       final List<Favicon> icons = await controller.getFavicons();
       widget.sink(
@@ -950,6 +961,103 @@ class _WebTabState extends State<_WebTab> {
       );
     } on Exception {
       // Not every page has an icon.
+    }
+  }
+
+  /// The last real page (not the blank one a window starts as) reported as
+  /// started, and whether a real page has been reported as finished.
+  String? _startedUrl;
+  bool _finished = false;
+
+  static bool _isBlank(WebUri? url) {
+    final String text = url?.toString() ?? '';
+    return text.isEmpty || text == 'about:blank';
+  }
+
+  void _handleLoadStart(InAppWebViewController controller, WebUri? url) {
+    if (url != null) {
+      if (!_isBlank(url)) {
+        _startedUrl = url.toString();
+        _finished = false;
+      }
+      widget.engine._host?.pageStarted(_tabId);
+      widget.sink(PageStarted(_tabId, url));
+      unawaited(
+        widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
+      );
+    }
+    unawaited(widget.engine._runPageScript(controller, url));
+  }
+
+  Future<void> _handleLoadStop(
+    InAppWebViewController controller,
+    WebUri? url,
+  ) async {
+    await _endRefreshing();
+    if (!mounted) {
+      return;
+    }
+    if (url != null) {
+      if (!_isBlank(url)) {
+        _finished = true;
+      }
+      widget.sink(PageFinished(_tabId, url));
+    }
+    unawaited(widget.engine._runPageScript(controller, url));
+    await _emitNavigationState(controller, url);
+    await _emitFavicon(controller);
+    final double? scroll = _scrollAfterLoad;
+    if (scroll != null && mounted) {
+      _scrollAfterLoad = null;
+      try {
+        await controller.evaluateJavascript(
+          source: ScrollScripts.restore(scroll),
+        );
+      } on Exception {
+        // The page went away; there is nothing to scroll.
+      }
+    }
+  }
+
+  /// A window a page opened starts loading as soon as its view exists, which
+  /// can be before this side is listening, so the web view's first reports
+  /// can be lost and the tab would stay blank. Until a real page has been
+  /// reported as finished, what the view shows is read back every quarter of
+  /// a second, for up to fifteen seconds, and reported as if it had just
+  /// happened.
+  Future<void> _catchUpWindow(InAppWebViewController controller) async {
+    for (int i = 0; i < 60; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || _finished) {
+        return;
+      }
+      try {
+        final WebUri? url = await controller.getUrl();
+        if (url == null || _isBlank(url)) {
+          continue;
+        }
+        if (!mounted || _finished) {
+          return;
+        }
+        if (_startedUrl != url.toString()) {
+          _handleLoadStart(controller, url);
+        }
+        if (await controller.isLoading()) {
+          continue;
+        }
+        if (!mounted || _finished) {
+          return;
+        }
+        await _handleLoadStop(controller, url);
+        if (!mounted) {
+          return;
+        }
+        widget.sink(TitleChanged(_tabId, await controller.getTitle()));
+        return;
+      } on Exception {
+        // The view may not be ready to answer yet; ask again.
+        continue;
+      }
     }
   }
 
@@ -976,37 +1084,12 @@ class _WebTabState extends State<_WebTab> {
         if (saved != null) {
           unawaited(_restoreSavedState(controller, saved));
         }
-      },
-      onLoadStart: (InAppWebViewController controller, WebUri? url) {
-        if (url != null) {
-          widget.engine._host?.pageStarted(_tabId);
-          widget.sink(PageStarted(_tabId, url));
-          unawaited(
-            widget.engine._ensureBehavior(_tabId, controller, url.uriValue),
-          );
-        }
-        unawaited(widget.engine._runPageScript(controller, url));
-      },
-      onLoadStop: (InAppWebViewController controller, WebUri? url) async {
-        await _endRefreshing();
-        if (url != null) {
-          widget.sink(PageFinished(_tabId, url));
-        }
-        unawaited(widget.engine._runPageScript(controller, url));
-        await _emitNavigationState(controller, url);
-        await _emitFavicon(controller);
-        final double? scroll = _scrollAfterLoad;
-        if (scroll != null) {
-          _scrollAfterLoad = null;
-          try {
-            await controller.evaluateJavascript(
-              source: ScrollScripts.restore(scroll),
-            );
-          } on Exception {
-            // The page went away; there is nothing to scroll.
-          }
+        if (window != null) {
+          unawaited(_catchUpWindow(controller));
         }
       },
+      onLoadStart: _handleLoadStart,
+      onLoadStop: _handleLoadStop,
       onProgressChanged: (InAppWebViewController controller, int progress) {
         widget.sink(ProgressChanged(_tabId, progress / 100));
         if (progress >= 100) {

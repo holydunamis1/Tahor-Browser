@@ -58,7 +58,7 @@ void main() {
 
   setUp(() => LiveApp.resetStorage(platform));
 
-  Future<void> load(WidgetTester tester, TabsProvider tabs, String path) async {
+  Future<void> load(TabsProvider tabs, String path, WidgetTester tester) async {
     tabs.navigate(server.uri(path).toString());
     await pumpUntil(
       tester,
@@ -76,7 +76,7 @@ void main() {
   ) async {
     final LiveApp app = await LiveApp.launch(tester, platform: platform);
     try {
-      await load(tester, app.deps.tabs, '/words');
+      await load(app.deps.tabs, '/words', tester);
       app.deps.find.open();
       app.deps.find.search('cat');
       await pumpUntil(
@@ -103,8 +103,8 @@ void main() {
     final LiveApp app = await LiveApp.launch(tester, platform: platform);
     final TabsProvider tabs = app.deps.tabs;
     try {
-      await load(tester, tabs, '/a');
-      await load(tester, tabs, '/b');
+      await load(tabs, '/a', tester);
+      await load(tabs, '/b', tester);
       final String tab = tabs.activeTab.id;
       final List<HistoryEntry> entries = await app.deps.engine.backForwardList(
         tab,
@@ -129,16 +129,20 @@ void main() {
     final LiveApp app = await LiveApp.launch(tester, platform: platform);
     final HoldPresenter presenter = HoldPresenter();
     try {
-      await load(tester, app.deps.tabs, path);
+      await load(app.deps.tabs, path, tester);
       app.deps.engineHost.attachPresenter(presenter);
-      await tester.longPressAt(
-        tester.getCenter(find.byType(InAppWebView).first),
-      );
-      await pumpUntil(
-        tester,
-        () => presenter.held.isNotEmpty,
-        what: 'the long press on $path to be reported',
-      );
+      // A press that lands while the emulator is still busy drawing the page
+      // can be lost, so a press is repeated, a few times at most.
+      for (int attempt = 0; attempt < 3 && presenter.held.isEmpty; attempt++) {
+        await tester.longPressAt(
+          tester.getCenter(find.byType(InAppWebView).first),
+        );
+        final DateTime end = DateTime.now().add(const Duration(seconds: 8));
+        while (presenter.held.isEmpty && DateTime.now().isBefore(end)) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      expect(presenter.held, isNotEmpty, reason: 'a long press on $path');
       return presenter.held.first;
     } finally {
       await app.shutDown(tester);

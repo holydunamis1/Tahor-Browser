@@ -87,13 +87,15 @@ Future<void> pumpFor(WidgetTester tester, Duration duration) async {
 Future<void> pumpUntil(
   WidgetTester tester,
   bool Function() condition, {
-  required String what,
+  required Object what,
   Duration timeout = const Duration(seconds: 45),
 }) async {
   final DateTime end = DateTime.now().add(timeout);
   while (!condition()) {
     if (DateTime.now().isAfter(end)) {
-      throw TestFailure('Timed out after $timeout waiting for $what.');
+      throw TestFailure(
+        'Timed out after $timeout waiting for ${what is String Function() ? what() : what}.',
+      );
     }
     await tester.pump(const Duration(milliseconds: 100));
   }

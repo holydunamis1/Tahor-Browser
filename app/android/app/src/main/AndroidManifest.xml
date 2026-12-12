@@ -2,6 +2,23 @@
     <!-- A browser loads pages over the network. Every other permission is added by
          the batch whose feature needs it, and tool/ci_checks.sh keeps the list exact. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Camera, microphone and location are for websites the person allows (asked
+         per site, then by the system). All are runtime permissions: nothing is
+         asked at install. A page's microphone needs both audio entries: the web
+         view's audio pipeline fails without MODIFY_AUDIO_SETTINGS. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- The permissions above would otherwise make Google Play hide the app from
+         devices without these parts. A browser works without any of them. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.network" android:required="false"/>
     <application
         android:label="Tahor Browser"
         android:name="${applicationName}"
