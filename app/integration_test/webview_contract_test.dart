@@ -82,6 +82,14 @@ void main() {
         }
         // ignore: avoid_print
         print('error: window-diag requested ${server.requested}');
+        for (final t in tabs.value.tabs.skip(1)) {
+          final Object? shown = await app.deps.engine.evaluate(
+            t.id,
+            'location.href + " | " + document.title + " | " + document.readyState',
+          );
+          // ignore: avoid_print
+          print('error: window-diag view of ${t.id} shows $shown');
+        }
       }
       expect(opened, isTrue, reason: 'the new window loaded its page');
     } finally {

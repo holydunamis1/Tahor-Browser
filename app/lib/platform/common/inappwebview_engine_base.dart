@@ -1055,7 +1055,8 @@ class _WebTabState extends State<_WebTab> {
         widget.sink(TitleChanged(_tabId, await controller.getTitle()));
         return;
       } on Exception {
-        return;
+        // The view may not be ready to answer yet; ask again.
+        continue;
       }
     }
   }
