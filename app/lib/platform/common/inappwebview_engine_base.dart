@@ -923,8 +923,16 @@ class _WebTabState extends State<_WebTab> {
     InAppWebViewController controller,
     Uri? url,
   ) async {
+    // A disposed controller throws an assertion, not an exception, so every
+    // call is preceded by a check that the view is still there.
+    if (!mounted) {
+      return;
+    }
     try {
       final bool back = await controller.canGoBack();
+      if (!mounted) {
+        return;
+      }
       final bool forward = await controller.canGoForward();
       widget.sink(
         NavigationStateChanged(
@@ -940,6 +948,9 @@ class _WebTabState extends State<_WebTab> {
   }
 
   Future<void> _emitFavicon(InAppWebViewController controller) async {
+    if (!mounted) {
+      return;
+    }
     try {
       final List<Favicon> icons = await controller.getFavicons();
       widget.sink(
@@ -973,6 +984,9 @@ class _WebTabState extends State<_WebTab> {
     WebUri? url,
   ) async {
     await _endRefreshing();
+    if (!mounted) {
+      return;
+    }
     if (url != null) {
       _sawLoad = true;
       widget.sink(PageFinished(_tabId, url));
@@ -981,7 +995,7 @@ class _WebTabState extends State<_WebTab> {
     await _emitNavigationState(controller, url);
     await _emitFavicon(controller);
     final double? scroll = _scrollAfterLoad;
-    if (scroll != null) {
+    if (scroll != null && mounted) {
       _scrollAfterLoad = null;
       try {
         await controller.evaluateJavascript(
@@ -1008,7 +1022,7 @@ class _WebTabState extends State<_WebTab> {
         if (url == null || url.toString() == 'about:blank') {
           continue;
         }
-        if (_sawLoad) {
+        if (!mounted || _sawLoad) {
           return;
         }
         _handleLoadStart(controller, url);
@@ -1023,6 +1037,9 @@ class _WebTabState extends State<_WebTab> {
         }
         final WebUri? done = await controller.getUrl();
         await _handleLoadStop(controller, done ?? url);
+        if (!mounted) {
+          return;
+        }
         widget.sink(TitleChanged(_tabId, await controller.getTitle()));
         return;
       } on Exception {
