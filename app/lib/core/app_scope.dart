@@ -17,6 +17,8 @@ import 'providers/tabs_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/engine_host_service.dart';
 import 'services/pdf_fetch_service.dart';
+import 'contracts/browser_engine.dart';
+import 'providers/find_provider.dart';
 import 'services/session_restore_service.dart';
 import 'services/url_policy_service.dart';
 import 'services/tab_lifecycle_service.dart';
@@ -47,6 +49,8 @@ class AppDependencies {
     required this.adblock,
     required this.urlPolicy,
     required this.engineHost,
+    required this.engine,
+    required this.find,
     required this.permissions,
     required this.pdfRenderer,
     required this.pdfFetch,
@@ -73,12 +77,19 @@ class AppDependencies {
 
   /// Answers the web view's dialogs, permissions, windows and warnings.
   final EngineHostService engineHost;
+
+  /// The web engine, for the few actions screens ask of it directly.
+  final BrowserEngine engine;
+
+  /// Find in page.
+  final FindProvider find;
   final Permissions permissions;
   final PdfRenderer pdfRenderer;
   final PdfFetchService pdfFetch;
 
   /// Stops the background work. Called when the app goes away.
   void dispose() {
+    find.dispose();
     sessionRestore.dispose();
     tabLifecycle.dispose();
     feedback.dispose();

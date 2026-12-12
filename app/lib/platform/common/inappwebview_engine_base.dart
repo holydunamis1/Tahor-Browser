@@ -106,9 +106,10 @@ ContentBlocker? contentBlockerFor(Map<String, Object?> entry) {
   );
 }
 
-/// The permissions a page's resource request maps to. Only camera and
-/// microphone are offered; every other resource (MIDI, protected media ids,
-/// sensors) is left out and so never granted.
+/// The permissions a page's resource request asks the person about. Only
+/// camera and microphone are offered. Protected media is granted without
+/// asking (see [permissionResponseFor]); every other resource (MIDI, sensors)
+/// is never granted.
 @visibleForTesting
 List<SitePermissionKind> permissionKindsFor(
   Iterable<PermissionResourceType> resources,
@@ -134,7 +135,7 @@ List<SitePermissionKind> permissionKindsFor(
 }
 
 /// The plugin's answer to a resource request when [granted] kinds were
-/// allowed. Android can grant some of the resources; iOS asks for camera and
+/// allowed. Protected media (DRM playback) is always allowed. Android can grant some of the resources; iOS asks for camera and
 /// microphone together and cannot, so a partial answer is a refusal there.
 @visibleForTesting
 PermissionResponse permissionResponseFor(
@@ -143,7 +144,9 @@ PermissionResponse permissionResponseFor(
 ) {
   final List<PermissionResourceType> allowed = <PermissionResourceType>[];
   for (final PermissionResourceType resource in requested) {
-    if (resource == PermissionResourceType.CAMERA &&
+    if (resource == PermissionResourceType.PROTECTED_MEDIA_ID) {
+      allowed.add(resource);
+    } else if (resource == PermissionResourceType.CAMERA &&
         granted.contains(SitePermissionKind.camera)) {
       allowed.add(resource);
     } else if (resource == PermissionResourceType.MICROPHONE &&
@@ -179,6 +182,55 @@ NewWindowRequest newWindowRequestFor(
     url: action.request.url?.uriValue,
     hasGesture: action.hasGesture != false,
   );
+}
+
+/// What a long press landed on, or null when there is nothing to offer (text,
+/// empty space, or an address that is not a web page). [focusHref] is asked
+/// only for an image that is also a link, where the hit test names the image.
+@visibleForTesting
+Future<LongPressTarget?> longPressTargetFor(
+  String tabId,
+  InAppWebViewHitTestResult result,
+  Future<Uri?> Function() focusHref,
+) async {
+  Uri? web(Uri? uri) =>
+      uri != null && (uri.isScheme('http') || uri.isScheme('https'))
+      ? uri
+      : null;
+  final Uri? extra = web(Uri.tryParse(result.extra ?? ''));
+  final InAppWebViewHitTestResultType? type = result.type;
+  Uri? link;
+  Uri? image;
+  if (type == InAppWebViewHitTestResultType.SRC_ANCHOR_TYPE) {
+    link = extra;
+  } else if (type == InAppWebViewHitTestResultType.IMAGE_TYPE) {
+    image = extra;
+  } else if (type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+    image = extra;
+    link = web(await focusHref());
+  }
+  if (link == null && image == null) {
+    return null;
+  }
+  return LongPressTarget(tabId: tabId, link: link, image: image);
+}
+
+/// The history entries of a plugin back/forward list. Entries without an
+/// address are left out; the indexes stay those of the whole list.
+@visibleForTesting
+List<HistoryEntry> historyEntriesFor(WebHistory? history) {
+  final List<WebHistoryItem> items = history?.list ?? const <WebHistoryItem>[];
+  final int current = history?.currentIndex ?? -1;
+  return <HistoryEntry>[
+    for (int i = 0; i < items.length; i++)
+      if (items[i].url case final WebUri url)
+        HistoryEntry(
+          index: i,
+          url: url.uriValue,
+          title: items[i].title ?? '',
+          isCurrent: i == current,
+        ),
+  ];
 }
 
 /// The certificate problem as a line the person can read.
@@ -218,6 +270,8 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   final bool _safeBrowsing;
   final Map<String, InAppWebViewController> _controllers =
       <String, InAppWebViewController>{};
+  final Map<String, FindInteractionController> _finders =
+      <String, FindInteractionController>{};
   NavigationPolicy? _policy;
   EngineHost? _host;
   SiteBehaviorResolver? _siteBehavior;
@@ -648,7 +702,62 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
   Future<void> stop(String tabId) async => _controllers[tabId]?.stopLoading();
 
   @override
+  Future<void> findAll(String tabId, String query) async {
+    if (query.isEmpty) {
+      return clearMatches(tabId);
+    }
+    await _quietly(() async => _finders[tabId]?.findAll(find: query));
+  }
+
+  @override
+  Future<void> findNext(String tabId, {required bool forward}) =>
+      _quietly(() async => _finders[tabId]?.findNext(forward: forward));
+
+  @override
+  Future<void> clearMatches(String tabId) =>
+      _quietly(() async => _finders[tabId]?.clearMatches());
+
+  @override
+  Future<void> printPage(String tabId) =>
+      _quietly(() async => _controllers[tabId]?.printCurrentPage());
+
+  @override
+  Future<List<HistoryEntry>> backForwardList(String tabId) async {
+    try {
+      return historyEntriesFor(
+        await _controllers[tabId]?.getCopyBackForwardList(),
+      );
+    } on Exception {
+      return const <HistoryEntry>[];
+    }
+  }
+
+  @override
+  Future<void> goToIndex(String tabId, int index) => _quietly(() async {
+    final InAppWebViewController? controller = _controllers[tabId];
+    if (controller == null) {
+      return;
+    }
+    // Worked out now: the history may have moved since the list was shown.
+    final WebHistory? history = await controller.getCopyBackForwardList();
+    final int? current = history?.currentIndex;
+    if (current != null && index != current) {
+      await controller.goBackOrForward(steps: index - current);
+    }
+  });
+
+  /// Runs something on a view that may be going away.
+  Future<void> _quietly(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception {
+      // The view is gone; there is nothing to do.
+    }
+  }
+
+  @override
   Future<void> dispose(String tabId) async {
+    _finders.remove(tabId);
     _controllers.remove(tabId);
     _appliedBehavior.remove(tabId);
   }
@@ -713,6 +822,21 @@ class _WebTabState extends State<_WebTab> {
   PullToRefreshController? _pull;
   InAppWebViewController? _controller;
 
+  /// Find in page for this view. `isFindInteractionEnabled` stays off so
+  /// iPhone reports counts to the app instead of showing its own find bar.
+  late final FindInteractionController _finder = FindInteractionController(
+    onFindResultReceived:
+        (_, int activeMatchOrdinal, int numberOfMatches, bool isDoneCounting) =>
+            widget.sink(
+              FindResult(
+                _tabId,
+                activeMatch: activeMatchOrdinal,
+                totalMatches: numberOfMatches,
+                isDone: isDoneCounting,
+              ),
+            ),
+  );
+
   /// Set while a page loaded by address (not restored from state) should be
   /// scrolled to where the tab was left.
   double? _scrollAfterLoad;
@@ -760,6 +884,7 @@ class _WebTabState extends State<_WebTab> {
     final InAppWebViewController? mine = _controller;
     if (mine != null && identical(widget.engine._controllers[_tabId], mine)) {
       widget.engine._controllers.remove(_tabId);
+      widget.engine._finders.remove(_tabId);
       widget.engine._appliedBehavior.remove(_tabId);
     }
     super.dispose();
@@ -843,9 +968,11 @@ class _WebTabState extends State<_WebTab> {
           : URLRequest(url: WebUri.uri(initial)),
       initialSettings: widget.engine.settingsFor(widget.config),
       pullToRefreshController: _pull,
+      findInteractionController: _finder,
       onWebViewCreated: (InAppWebViewController controller) {
         _controller = controller;
         widget.engine._controllers[_tabId] = controller;
+        widget.engine._finders[_tabId] = _finder;
         if (saved != null) {
           unawaited(_restoreSavedState(controller, saved));
         }
@@ -907,6 +1034,23 @@ class _WebTabState extends State<_WebTab> {
               return await host.openWindow(newWindowRequestFor(_tabId, action));
             } on Exception {
               return false;
+            }
+          },
+      onLongPressHitTestResult:
+          (
+            InAppWebViewController controller,
+            InAppWebViewHitTestResult result,
+          ) async {
+            final LongPressTarget?
+            target = await longPressTargetFor(_tabId, result, () async {
+              try {
+                return (await controller.requestFocusNodeHref())?.url?.uriValue;
+              } on Exception {
+                return null;
+              }
+            });
+            if (target != null) {
+              widget.engine._host?.longPressed(target);
             }
           },
       onCloseWindow: (InAppWebViewController controller) =>

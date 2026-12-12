@@ -57,6 +57,11 @@ class FakePresenter implements HostPresenter {
   @override
   void showPdf(Uri url) => pdfs.add(url);
 
+  final List<LongPressTarget> held = <LongPressTarget>[];
+
+  @override
+  void showPressMenu(LongPressTarget target) => held.add(target);
+
   @override
   void pageRecovered() => recovered++;
 }

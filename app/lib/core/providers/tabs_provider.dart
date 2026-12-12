@@ -214,6 +214,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
   /// session.
   final Set<String> _dismissedHosts = <String>{};
 
+  /// Told how a find-in-page search stands; set by the find provider.
+  void Function(FindResult result)? onFindResult;
+
   /// Tabs closed this session, newest last, for Reopen closed tab. Private
   /// tabs are never kept.
   final List<TabModel> _closed = <TabModel>[];
@@ -360,6 +363,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
     final Map<String, TabRuntime> runtime = <String, TabRuntime>{
       ...value.runtime,
     }..remove(id);
+    final Map<String, TabSuggestion> suggestions = <String, TabSuggestion>{
+      ...value.suggestions,
+    }..remove(id);
     if (tabs.isEmpty) {
       final TabModel fresh = TabModel(id: _newId());
       value = TabsState(
@@ -381,6 +387,7 @@ class TabsProvider extends ValueNotifier<TabsState> {
       activeIndex: active,
       runtime: runtime,
       live: live,
+      suggestions: suggestions,
     );
   }
 
@@ -434,6 +441,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
       activeIndex: tabs.length - 1,
       runtime: replaceBlank ? const <String, TabRuntime>{} : value.runtime,
       live: <String>[if (!replaceBlank) ...value.live, tab.id],
+      suggestions: replaceBlank
+          ? const <String, TabSuggestion>{}
+          : value.suggestions,
     );
     return tab.id;
   }
@@ -622,6 +632,8 @@ class TabsProvider extends ValueNotifier<TabsState> {
             _suggest(event.tabId, HttpsUnavailable(upgraded));
           }
         }
+      case FindResult():
+        onFindResult?.call(event);
       case HttpErrorReceived(
         :final Uri url,
         :final int statusCode,

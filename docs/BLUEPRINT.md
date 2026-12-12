@@ -829,6 +829,8 @@ Modified: `image_long_press_menu.dart` (link target: Open, Open in new tab, Open
 
 Run: branch `batch/b21a`, commit `b21a: find in page, back/forward list, link menu, print`.
 
+**As built:** long press is `EngineHost.longPressed` rather than an event; the long-press function is `showLongPressMenu`; no `onPrintRequest` handler; emulator tests are in `integration_test/page_tools_test.dart`; protected media is granted without asking (D-129 to D-131).
+
 ### B22. Manifest, plist and contract tests
 
 Modified: `AndroidManifest.xml` (adds `CAMERA`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, with camera, microphone and location `uses-feature required="false"`; all runtime, no install prompt), `Info.plist` (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSLocationWhenInUseUsageDescription`, each tied to the real feature), `tool/ci_checks.sh` (the permission allowlist from section 4 and a check for the Info.plist keys Apple forbids with the default-browser entitlement).

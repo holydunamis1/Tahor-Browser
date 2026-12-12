@@ -21,6 +21,7 @@ class BrowserNavBar extends StatelessWidget {
     required this.onStop,
     required this.onMenu,
     this.tabsButton,
+    this.onShowHistory,
   });
 
   final bool canGoBack;
@@ -31,6 +32,9 @@ class BrowserNavBar extends StatelessWidget {
   final VoidCallback onReload;
   final VoidCallback onStop;
   final VoidCallback onMenu;
+
+  /// Long press on Back or Forward, while that button is enabled.
+  final VoidCallback? onShowHistory;
 
   /// The tab count button, added in the tab batch.
   final Widget? tabsButton;
@@ -56,11 +60,13 @@ class BrowserNavBar extends StatelessWidget {
               glyph: AppIcons.back,
               semanticLabel: l10n.navBack,
               onTap: canGoBack ? onBack : null,
+              onLongPress: canGoBack ? onShowHistory : null,
             ),
             IconChip(
               glyph: AppIcons.forward,
               semanticLabel: l10n.navForward,
               onTap: canGoForward ? onForward : null,
+              onLongPress: canGoForward ? onShowHistory : null,
             ),
             ?tabsButton,
             if (isLoading)

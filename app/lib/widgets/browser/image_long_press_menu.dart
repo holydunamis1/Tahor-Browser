@@ -7,47 +7,64 @@ import '../core/premium_bottom_sheet.dart';
 import '../core/premium_card.dart';
 import '../icons/semantic_icons.dart';
 
-/// What a long press on an image offers. B21a adds the link rows and B25 adds
-/// Save image.
-Future<void> showImageMenu({
+/// What a long press on a link or an image offers. A linked image shows the
+/// link rows and then the image rows. Each action is given the address it is
+/// about. B25 adds Save image.
+Future<void> showLongPressMenu({
   required BuildContext context,
-  required String imageUrl,
-  required VoidCallback onOpen,
-  required VoidCallback onOpenInNewTab,
-  required VoidCallback onCopyLink,
-  required VoidCallback onShare,
+  String? linkUrl,
+  String? imageUrl,
+  required ValueChanged<String> onOpen,
+  required ValueChanged<String> onOpenInNewTab,
+  required ValueChanged<String> onCopyLink,
+  required ValueChanged<String> onShare,
 }) {
+  assert(linkUrl != null || imageUrl != null);
   return showPremiumBottomSheet<void>(
     context: context,
-    title: displayHostOf(imageUrl),
+    title: displayHostOf(linkUrl ?? imageUrl!),
     builder: (BuildContext sheetContext) {
       final l10n = sheetContext.l10n;
-      Widget row(String label, AppIconGlyph glyph, VoidCallback action) =>
-          Padding(
-            padding: AppInsets.symmetric(
-              horizontal: Spacing.m,
-              vertical: Spacing.xxs,
-            ),
-            child: PremiumCard(
-              label: label,
-              leading: glyph,
-              showChevron: false,
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                action();
-              },
-            ),
-          );
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          row(l10n.imageMenuOpen, AppIcons.image, onOpen),
-          row(l10n.imageMenuNewTab, AppIcons.add, onOpenInNewTab),
-          row(l10n.imageMenuCopy, AppIcons.copy, onCopyLink),
-          row(l10n.imageMenuShare, AppIcons.share, onShare),
-          const SizedBox(height: Spacing.s),
-        ],
+      Widget row(
+        String label,
+        AppIconGlyph glyph,
+        ValueChanged<String> action,
+        String url,
+      ) => Padding(
+        padding: AppInsets.symmetric(
+          horizontal: Spacing.m,
+          vertical: Spacing.xxs,
+        ),
+        child: PremiumCard(
+          label: label,
+          leading: glyph,
+          showChevron: false,
+          onTap: () {
+            Navigator.of(sheetContext).pop();
+            action(url);
+          },
+        ),
+      );
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (linkUrl != null) ...<Widget>[
+              row(l10n.linkMenuOpen, AppIcons.link, onOpen, linkUrl),
+              row(l10n.linkMenuNewTab, AppIcons.add, onOpenInNewTab, linkUrl),
+              row(l10n.linkMenuCopy, AppIcons.copy, onCopyLink, linkUrl),
+              row(l10n.linkMenuShare, AppIcons.share, onShare, linkUrl),
+            ],
+            if (imageUrl != null) ...<Widget>[
+              row(l10n.imageMenuOpen, AppIcons.image, onOpen, imageUrl),
+              row(l10n.imageMenuNewTab, AppIcons.add, onOpenInNewTab, imageUrl),
+              row(l10n.imageMenuCopy, AppIcons.copy, onCopyLink, imageUrl),
+              row(l10n.imageMenuShare, AppIcons.share, onShare, imageUrl),
+            ],
+            const SizedBox(height: Spacing.s),
+          ],
+        ),
       );
     },
   );

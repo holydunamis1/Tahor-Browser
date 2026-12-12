@@ -114,6 +114,31 @@ class FakeBrowserEngine implements BrowserEngine {
   Future<void> stop(String tabId) async => calls.add('stop $tabId');
 
   @override
+  Future<void> findAll(String tabId, String query) async =>
+      calls.add('findAll $tabId $query');
+
+  @override
+  Future<void> findNext(String tabId, {required bool forward}) async =>
+      calls.add('findNext $tabId $forward');
+
+  @override
+  Future<void> clearMatches(String tabId) async =>
+      calls.add('clearMatches $tabId');
+
+  @override
+  Future<void> printPage(String tabId) async => calls.add('print $tabId');
+
+  /// What [backForwardList] returns.
+  List<HistoryEntry> history = const <HistoryEntry>[];
+
+  @override
+  Future<List<HistoryEntry>> backForwardList(String tabId) async => history;
+
+  @override
+  Future<void> goToIndex(String tabId, int index) async =>
+      calls.add('goToIndex $tabId $index');
+
+  @override
   Future<void> dispose(String tabId) async {
     calls.add('dispose $tabId');
     live.remove(tabId);

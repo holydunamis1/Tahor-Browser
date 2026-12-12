@@ -20,6 +20,9 @@ class IosBrowserEngine extends InAppWebViewEngineBase {
     settings.allowsBackForwardNavigationGestures = true;
     settings.allowsPictureInPictureMediaPlayback = true;
     settings.allowsAirPlayForMediaPlayback = true;
+    // The app shows its own menu for a held link or image.
+    settings.disableLongPressContextMenuOnLinks = true;
+    settings.allowsLinkPreview = false;
   }
 
   /// WebKit's desktop content mode sets the user agent and the layout
