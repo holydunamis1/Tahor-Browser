@@ -129,22 +129,26 @@ void main() {
     expect(tabs.value.tabs.last.isIncognito, isFalse);
   });
 
-  test('the same link delivered twice at once opens one tab', () async {
+  test('the same link delivered twice in a moment opens one tab', () async {
     showPage();
     await service.start();
     links.send(Uri.parse('https://example.com/'));
+    await flush();
     clock = clock.add(const Duration(milliseconds: 500));
     links.send(Uri.parse('https://example.com/'));
     await flush();
     expect(tabs.value.tabs, hasLength(2));
+    expect(service.opened.value, 1);
   });
 
   test('the same link again later, or another link, opens a tab', () async {
     showPage();
     await service.start();
     links.send(Uri.parse('https://example.com/'));
+    await flush();
     clock = clock.add(IncomingLinkService.duplicateWindow);
     links.send(Uri.parse('https://example.com/'));
+    await flush();
     links.send(Uri.parse('https://other.example/'));
     await flush();
     expect(tabs.value.tabs, hasLength(4));
