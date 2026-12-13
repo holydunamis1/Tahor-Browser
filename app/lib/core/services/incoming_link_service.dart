@@ -9,12 +9,10 @@ import '../providers/tabs_provider.dart';
 /// links are opened; anything else is ignored.
 class IncomingLinkService {
   IncomingLinkService({
-    required IncomingLinks links,
-    required TabsProvider tabs,
+    required this._links,
+    required this._tabs,
     DateTime Function()? now,
-  }) : _links = links,
-       _tabs = tabs,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
   final IncomingLinks _links;
   final TabsProvider _tabs;
