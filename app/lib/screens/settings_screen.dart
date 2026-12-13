@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../core/app_scope.dart';
 import '../core/constants/app_constants.dart';
 import '../core/constants/route_names.dart';
+import '../core/contracts/default_browser.dart';
 import '../core/models/app_settings.dart';
 import '../l10n/l10n_extensions.dart';
 import '../widgets/core/app_scaffold.dart';
@@ -48,6 +51,12 @@ class SettingsScreen extends StatelessWidget {
                 ],
                 onChanged: deps.settings.setStartupMode,
               ),
+              if (deps.defaultBrowser.isSupported)
+                SettingTile(
+                  title: l10n.settingsDefaultBrowser,
+                  glyph: AppIcons.globe,
+                  onTap: () => unawaited(_askDefaultBrowser(context, deps)),
+                ),
               SectionHeader(l10n.settingsAppearance),
               SettingChoiceTile<AppThemeMode>(
                 title: l10n.settingsTheme,
@@ -112,5 +121,29 @@ class SettingsScreen extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// Opens the system's choice of default browser, and says so when there is
+/// nothing to choose or it could not be opened.
+Future<void> _askDefaultBrowser(
+  BuildContext context,
+  AppDependencies deps,
+) async {
+  final DefaultBrowserOutcome outcome = await deps.defaultBrowser
+      .requestDefault();
+  if (!context.mounted) {
+    return;
+  }
+  switch (outcome) {
+    case DefaultBrowserOutcome.askedSystem:
+      break;
+    case DefaultBrowserOutcome.alreadyDefault:
+      deps.feedback.show(context.l10n.feedbackDefaultBrowserAlready);
+    case DefaultBrowserOutcome.failed:
+      deps.feedback.show(
+        context.l10n.feedbackDefaultBrowserFailed,
+        isError: true,
+      );
   }
 }

@@ -77,6 +77,9 @@ void main() {
   ) async {
     final TestApp app = await TestApp.pump(tester);
     await openSettings(tester);
+    // The list is longer than the screen; the row is scrolled into view.
+    await tester.scrollUntilVisible(find.text('DuckDuckGo'), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('DuckDuckGo'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('choice-Brave Search')));

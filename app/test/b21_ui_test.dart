@@ -153,7 +153,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Site settings'), findsOneWidget);
-      await tester.ensureVisible(find.text('About'));
+      await tester.scrollUntilVisible(find.text('About'), 200);
       await tester.pumpAndSettle();
       await tester.tap(find.text('About'));
       await tester.pumpAndSettle();

@@ -51,6 +51,52 @@ void main() {
     });
   });
 
+  group('incoming links in AndroidManifest.xml', () {
+    final String manifest = stripComments(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+    );
+
+    test(
+      'lists the app as a browser: view, default, browsable, http, https',
+      () {
+        final Iterable<RegExpMatch> filters = RegExp(
+          r'<intent-filter>(.*?)</intent-filter>',
+          dotAll: true,
+        ).allMatches(manifest);
+        final String view = filters
+            .map((RegExpMatch m) => m.group(1)!)
+            .firstWhere((String f) => f.contains('android.intent.action.VIEW'));
+        for (final String needed in <String>[
+          'android.intent.category.DEFAULT',
+          'android.intent.category.BROWSABLE',
+          'android:scheme="http"',
+          'android:scheme="https"',
+        ]) {
+          expect(view, contains(needed));
+        }
+        // A host or a path would make this a filter for one site, which the
+        // system does not take for a browser.
+        expect(view, isNot(contains('android:host')));
+        expect(view, isNot(contains('android:path')));
+        expect(view, isNot(contains('android:mimeType')));
+      },
+    );
+
+    test('is one activity, so a link reaches the running app', () {
+      expect(manifest, contains('android:launchMode="singleTask"'));
+      expect(manifest, isNot(contains('android:launchMode="singleTop"')));
+    });
+
+    test('leaves the link to this app, not to Flutter\'s routes', () {
+      expect(
+        RegExp(
+          r'android:name="flutter_deeplinking_enabled"\s*android:value="false"',
+        ).hasMatch(manifest),
+        isTrue,
+      );
+    });
+  });
+
   group('Info.plist', () {
     final String plist = File('ios/Runner/Info.plist').readAsStringSync();
     final Set<String> keys = RegExp(r'<key>([^<]+)</key>')
@@ -82,6 +128,20 @@ void main() {
         expect(text!.length, greaterThan(40), reason: key);
         expect(text.endsWith('.'), isTrue, reason: key);
       }
+    });
+
+    test('takes http and https links and leaves them to this app', () {
+      expect(
+        RegExp(
+          r'<key>CFBundleURLSchemes</key>\s*<array>\s*<string>http</string>\s*<string>https</string>\s*</array>',
+        ).hasMatch(plist),
+        isTrue,
+      );
+      expect(
+        RegExp(r'<key>FlutterDeepLinkingEnabled</key>\s*<false/>')
+            .hasMatch(plist),
+        isTrue,
+      );
     });
 
     test('has none of the keys Apple rejects with the browser entitlement', () {

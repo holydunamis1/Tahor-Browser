@@ -24,6 +24,7 @@ import '../core/services/adblock_engine_binding.dart';
 import '../core/services/engine_host_service.dart';
 import '../core/services/pdf_fetch_service.dart';
 import '../core/services/site_behavior_binding.dart';
+import '../core/services/incoming_link_service.dart';
 import '../core/services/session_restore_service.dart';
 import '../core/services/settings_service.dart';
 import '../core/services/site_settings_service.dart';
@@ -163,6 +164,13 @@ Future<AppDependencies> bootstrap({
   }
   lifecycle.start();
   sessionRestore.start();
+  // After the restore, so a link another app opened is added to the restored
+  // tabs instead of being replaced by them.
+  final IncomingLinkService incomingLinks = IncomingLinkService(
+    links: services.incomingLinks,
+    tabs: tabs,
+  );
+  await incomingLinks.start();
 
   return AppDependencies(
     settings: settings,
@@ -186,6 +194,8 @@ Future<AppDependencies> bootstrap({
     engineHost: engineHost,
     engine: services.engine,
     find: find,
+    incomingLinks: incomingLinks,
+    defaultBrowser: services.defaultBrowser,
     permissions: services.permissions,
     pdfRenderer: services.pdfRenderer,
     pdfFetch: PdfFetchService(services.httpClient),

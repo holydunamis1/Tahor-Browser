@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:tahorbrowser/core/contracts/app_info.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
+import 'package:tahorbrowser/core/contracts/default_browser.dart';
 import 'package:tahorbrowser/core/contracts/external_launcher.dart';
 import 'package:tahorbrowser/core/contracts/file_store.dart';
 import 'package:tahorbrowser/core/contracts/fullscreen.dart';
+import 'package:tahorbrowser/core/contracts/incoming_links.dart';
 import 'package:tahorbrowser/core/contracts/key_value_store.dart';
 import 'package:tahorbrowser/core/contracts/local_database.dart';
 import 'package:tahorbrowser/core/contracts/pdf_viewer.dart';
@@ -506,4 +509,44 @@ class FakePdfSession implements PdfDocumentSession {
 
   @override
   Future<void> dispose() async => disposed = true;
+}
+
+/// Links other apps open, for tests: [initial] is what the app was started
+/// with and [send] is a link arriving while it runs.
+class FakeIncomingLinks implements IncomingLinks {
+  FakeIncomingLinks({this.initial});
+
+  Uri? initial;
+  final StreamController<Uri> _controller = StreamController<Uri>.broadcast();
+
+  @override
+  Future<Uri?> initialLink() async {
+    final Uri? link = initial;
+    initial = null;
+    return link;
+  }
+
+  @override
+  Stream<Uri> get links => _controller.stream;
+
+  void send(Uri link) => _controller.add(link);
+}
+
+/// A default-browser choice that records the asking.
+class FakeDefaultBrowser implements DefaultBrowser {
+  FakeDefaultBrowser({
+    this.isSupported = true,
+    this.outcome = DefaultBrowserOutcome.askedSystem,
+  });
+
+  @override
+  bool isSupported;
+  DefaultBrowserOutcome outcome;
+  int requests = 0;
+
+  @override
+  Future<DefaultBrowserOutcome> requestDefault() async {
+    requests++;
+    return outcome;
+  }
 }

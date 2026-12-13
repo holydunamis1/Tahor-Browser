@@ -217,6 +217,19 @@ try:
         fail(f"{MANIFEST}: permission '{extra}' is not in the allowlist")
     for missing in sorted(ANDROID_PERMISSIONS - declared):
         fail(f"{MANIFEST}: permission '{missing}' is on the allowlist but not declared")
+    # Web links from other apps (B22a): one activity, a browser filter, and
+    # Flutter's own deep-link handling off.
+    if 'android:launchMode="singleTask"' not in manifest:
+        fail(f'{MANIFEST}: MainActivity must be singleTask, so a link reaches the running app')
+    if not re.search(r'android:name="flutter_deeplinking_enabled"\s*android:value="false"', manifest):
+        fail(f'{MANIFEST}: flutter_deeplinking_enabled must be false')
+    views = [f for f in re.findall(r"<intent-filter>(.*?)</intent-filter>", manifest, flags=re.S)
+             if "android.intent.action.VIEW" in f]
+    if not views or not all(
+        needle in views[0]
+        for needle in ("category.DEFAULT", "category.BROWSABLE", 'android:scheme="http"', 'android:scheme="https"')
+    ):
+        fail(f"{MANIFEST}: the VIEW intent filter must have DEFAULT, BROWSABLE, http and https")
     features = {}
     for tag in re.findall(r"<uses-feature\b[^>]*>", manifest):
         name = re.search(r'android:name="([^"]+)"', tag)
@@ -236,6 +249,10 @@ try:
         fail(f"{PLIST}: '{key}' is forbidden with the default-browser entitlement")
     for key in sorted({k for k in plist_keys if k.endswith("UsageDescription")} - PLIST_USAGE_KEYS):
         fail(f"{PLIST}: usage description '{key}' is not in the allowlist")
+    if not re.search(r"<key>FlutterDeepLinkingEnabled</key>\s*<false/>", plist):
+        fail(f"{PLIST}: FlutterDeepLinkingEnabled must be false")
+    if not re.search(r"<key>CFBundleURLSchemes</key>\s*<array>\s*<string>http</string>\s*<string>https</string>", plist):
+        fail(f"{PLIST}: CFBundleURLTypes must take the http and https schemes")
     for key in sorted(PLIST_USAGE_KEYS - plist_keys):
         fail(f"{PLIST}: usage description '{key}' is on the allowlist but missing")
 except OSError:

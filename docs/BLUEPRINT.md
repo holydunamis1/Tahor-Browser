@@ -858,6 +858,8 @@ Modified: `MainActivity.kt` (the link channel: launch intent and `onNewIntent`),
 
 Run: branch `batch/b22a`, commit `b22a: incoming links and default browser`. Then the M4 exit.
 
+**As built:** see D-134 and D-135. The service starts after the restore in `bootstrap`; `MainActivity` is `singleTask`; the iPhone plugin class is in `AppDelegate.swift`; the Default browser row is hidden where the platform does not offer it; the emulator test is `integration_test/incoming_links_test.dart` (the real channel, not a started view intent).
+
 ## 13. File manifest, M5: Downloads (B23 to B25)
 
 Verified: pausing works only for GET downloads, with `allowPause` true and a server that supports it (`taskCanResume`); iOS requires https URLs and the Background Fetch capability; Android 13 and later needs `POST_NOTIFICATIONS` for notifications; `moveToSharedStorage` moves a finished file to the shared Downloads folder on Android. A blob or data URL has no server to resume from, so those downloads cannot resume.
