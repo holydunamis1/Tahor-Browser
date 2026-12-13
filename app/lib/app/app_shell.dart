@@ -29,6 +29,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _errorWidgetInstalled = false;
   ErrorWidgetBuilder? _previousErrorWidget;
   AppDependencies? _deps;
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+
+  /// A link another app opened is showing in a tab: leave Settings, the tab
+  /// list or whatever else is open and show the browser.
+  void _showBrowser() => _navigator.currentState?.popUntil(
+    (Route<dynamic> route) => route.isFirst,
+  );
 
   @override
   void initState() {
@@ -53,7 +60,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final AppDependencies? previous = _deps;
     _deps = AppScope.of(context);
+    if (!identical(previous, _deps)) {
+      previous?.incomingLinks.opened.removeListener(_showBrowser);
+      _deps!.incomingLinks.opened.addListener(_showBrowser);
+    }
     if (_errorWidgetInstalled) {
       return;
     }
@@ -72,6 +84,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _deps?.incomingLinks.opened.removeListener(_showBrowser);
     _deps?.dispose();
     // Give the framework its own error screen back when the app goes away.
     final ErrorWidgetBuilder? previous = _previousErrorWidget;
@@ -90,6 +103,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         listenable: Listenable.merge(<Listenable>[deps.theme, deps.locale]),
         builder: (BuildContext context, Widget? _) {
           return WidgetsApp(
+            navigatorKey: _navigator,
             color: const Color(0xFF0A7487),
             locale: deps.locale.locale,
             localizationsDelegates: const <LocalizationsDelegate<dynamic>>[

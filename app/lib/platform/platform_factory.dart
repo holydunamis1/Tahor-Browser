@@ -1,8 +1,10 @@
 import '../core/contracts/app_info.dart';
 import '../core/contracts/browser_engine.dart';
+import '../core/contracts/default_browser.dart';
 import '../core/contracts/external_launcher.dart';
 import '../core/contracts/file_store.dart';
 import '../core/contracts/http_client.dart';
+import '../core/contracts/incoming_links.dart';
 import '../core/contracts/key_value_store.dart';
 import '../core/contracts/fullscreen.dart';
 import '../core/contracts/local_database.dart';
@@ -10,9 +12,11 @@ import '../core/contracts/pdf_viewer.dart';
 import '../core/contracts/permissions.dart';
 import '../core/contracts/share.dart';
 import 'android/android_browser_engine.dart';
+import 'android/android_default_browser.dart';
 import 'android/android_external_launcher.dart';
 import 'common/http_client_adapter.dart';
 import 'common/io_file_store.dart';
+import 'common/method_channel_incoming_links.dart';
 import 'common/fullscreen_adapter.dart';
 import 'common/package_info_app_info.dart';
 import 'common/pdfrx_pdf_renderer.dart';
@@ -22,6 +26,7 @@ import 'common/shared_prefs_key_value_store.dart';
 import 'common/sqflite_local_database.dart';
 import 'common/url_launcher_external_launcher.dart';
 import 'ios/ios_browser_engine.dart';
+import 'ios/ios_default_browser.dart';
 import 'platform_info.dart';
 
 /// Everything the app needs from the platform, chosen for the running
@@ -39,6 +44,8 @@ class PlatformServices {
     required this.permissions,
     required this.fullscreen,
     required this.pdfRenderer,
+    required this.incomingLinks,
+    required this.defaultBrowser,
   });
 
   final BrowserEngine engine;
@@ -52,6 +59,8 @@ class PlatformServices {
   final Permissions permissions;
   final FullscreenController fullscreen;
   final PdfRenderer pdfRenderer;
+  final IncomingLinks incomingLinks;
+  final DefaultBrowser defaultBrowser;
 }
 
 /// Builds the platform services. Used by the app's start-up code only.
@@ -78,5 +87,13 @@ Future<PlatformServices> createPlatformServices(PlatformInfo info) async {
     permissions: const PermissionHandlerPermissions(),
     fullscreen: SystemChromeFullscreen(),
     pdfRenderer: const PdfrxPdfRenderer(),
+    incomingLinks: MethodChannelIncomingLinks(),
+    defaultBrowser: info.isAndroid
+        ? AndroidDefaultBrowser()
+        : const IosDefaultBrowser(
+            // Set to true in the batch that adds `Runner.entitlements`, after
+            // Apple grants the web-browser entitlement (B42).
+            entitlementGranted: false,
+          ),
   );
 }

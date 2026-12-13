@@ -20,6 +20,8 @@ class TestApp {
     this.share,
     this.store,
     this.http,
+    this.links,
+    this.choice,
   );
 
   final AppDependencies deps;
@@ -28,6 +30,8 @@ class TestApp {
   final FakeShare share;
   final FakeKeyValueStore store;
   final FakeHttpClient http;
+  final FakeIncomingLinks links;
+  final FakeDefaultBrowser choice;
 
   Widget get widget => AppScope(dependencies: deps, child: const AppShell());
 
@@ -35,7 +39,12 @@ class TestApp {
   static Future<TestApp> pump(
     WidgetTester tester, {
     FakeKeyValueStore? store,
+    FakeIncomingLinks? links,
+    FakeDefaultBrowser? defaultBrowser,
   }) async {
+    final FakeIncomingLinks incoming = links ?? FakeIncomingLinks();
+    final FakeDefaultBrowser browserChoice =
+        defaultBrowser ?? FakeDefaultBrowser();
     final FakeBrowserEngine engine = FakeBrowserEngine();
     final FakeLauncher launcher = FakeLauncher();
     final FakeShare share = FakeShare();
@@ -60,6 +69,8 @@ class TestApp {
           permissions: FakePermissions(),
           fullscreen: FakeFullscreen(),
           pdfRenderer: FakePdfRenderer(),
+          incomingLinks: incoming,
+          defaultBrowser: browserChoice,
         ),
       ),
     ))!;
@@ -73,6 +84,8 @@ class TestApp {
       share,
       keyValues,
       http,
+      incoming,
+      browserChoice,
     );
     await tester.pumpWidget(app.widget);
     await tester.pumpAndSettle();

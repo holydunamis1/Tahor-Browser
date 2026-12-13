@@ -28,6 +28,8 @@ void main() {
     permissions: FakePermissions(),
     fullscreen: FakeFullscreen(),
     pdfRenderer: FakePdfRenderer(),
+    incomingLinks: FakeIncomingLinks(),
+    defaultBrowser: FakeDefaultBrowser(),
   );
 
   test('builds the dependencies over the platform services', () async {

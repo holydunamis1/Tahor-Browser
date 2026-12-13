@@ -920,5 +920,17 @@
         "type": "int"
       }
     }
+  },
+  "settingsDefaultBrowser": "Default browser",
+  "@settingsDefaultBrowser": {
+    "description": "Settings row that opens the system choice of default browser."
+  },
+  "feedbackDefaultBrowserAlready": "Tahor is already your default browser",
+  "@feedbackDefaultBrowserAlready": {
+    "description": "Shown when the person asks for the default browser and it already is."
+  },
+  "feedbackDefaultBrowserFailed": "Could not open the default browser settings",
+  "@feedbackDefaultBrowserFailed": {
+    "description": "Shown when the system screen for the default browser could not be opened."
   }
 }
