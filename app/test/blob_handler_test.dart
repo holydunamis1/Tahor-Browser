@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tahorbrowser/core/error/error_taxonomy.dart';
 import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/services/blob_handler.dart';
 
@@ -227,7 +228,7 @@ void main() {
   });
 
   test('a file that cannot be written is a storage failure', () async {
-    files.failWrites = true;
+    files.writeError = const StorageError.writeFailed(detail: 'full');
     await handler.handle(start(id, size: 1));
     await handler.handle(chunk(id, 0, <int>[1]));
     expect(await handler.handle(end(id)), 'abort');

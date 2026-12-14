@@ -84,6 +84,10 @@ void main() {
     appTest('opens in a tab and leaves Settings for the page', (
       WidgetTester tester,
     ) async {
+      // A tall screen: the menu of a page with a page loaded is long.
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final TestApp app = await TestApp.pump(tester);
       app.deps.tabs.handleEvent(
         PageStarted(

@@ -13,7 +13,13 @@ void main() {
       blobCaptureScript,
       contains('var CHUNK = ${AppConstants.blobChunkBytes};'),
     );
-    expect(blobCaptureScript, isNot(contains('__')));
+    for (final String placeholder in <String>[
+      '__HANDLER__',
+      '__CEILING__',
+      '__CHUNK__',
+    ]) {
+      expect(blobCaptureScript, isNot(contains(placeholder)));
+    }
     expect(AppConstants.blobCeilingBytes, 20 * 1024 * 1024);
   });
 

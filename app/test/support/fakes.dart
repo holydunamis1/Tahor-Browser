@@ -273,8 +273,15 @@ class FakeFileStore implements FileStore {
   bool failWrites = false;
   bool failReads = false;
 
+  /// What a write throws, when set; a real store throws a storage error.
+  Object? writeError;
+
   @override
   Future<void> write(String namespace, String key, Uint8List bytes) async {
+    final Object? error = writeError;
+    if (error != null) {
+      throw error;
+    }
     if (failWrites) {
       throw StateError('write failed');
     }
@@ -707,7 +714,7 @@ class FakeCookieStore implements CookieStore {
   Future<String?> cookieHeaderFor(Uri url) async {
     asked.add(url);
     if (fail) {
-      throw StateError('cookies unavailable');
+      throw Exception('cookies unavailable');
     }
     return byHost[url.host];
   }

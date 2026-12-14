@@ -220,7 +220,7 @@ void main() {
     });
 
     test('a download that cannot be queued is listed as failed', () async {
-      engine.failStart = StateError('no worker');
+      engine.failStart = Exception('no worker');
       final DownloadItem started = (await service.download(
         source('https://e.com/a.zip'),
       ))!;
@@ -524,16 +524,13 @@ void main() {
 
     test('a full phone fails it as a storage problem', () async {
       http.answer('http://e.com/a.zip', <int>[1, 2]);
-      files.failWrites = true;
+      files.writeError = const StorageError.writeFailed(detail: 'full');
       final String id = (await service.download(source('http://e.com/a.zip')))!
           .id;
       await settle();
       await settle();
-      expect(
-        item(id).failure,
-        DownloadFailure.network,
-        reason: 'a generic write error is not told apart from the network',
-      );
+      expect(item(id).status, DownloadStatus.failed);
+      expect(item(id).failure, DownloadFailure.storage);
     });
 
     test('canceling it throws away what arrives', () async {
