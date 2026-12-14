@@ -149,11 +149,12 @@ class DownloadsProvider extends ValueNotifier<List<DownloadItem>> {
   /// Records how far a download has come. Does not change the list or the
   /// table: what is stored is updated when the download changes state.
   void reportProgress(String id, int receivedBytes, int? totalBytes) {
+    final ValueNotifier<DownloadProgress>? notifier = _progress[id];
+    // A size once known stays known when a later report leaves it out.
     final DownloadProgress progress = DownloadProgress(
       receivedBytes,
-      totalBytes ?? byId(id)?.totalBytes,
+      totalBytes ?? notifier?.value.totalBytes ?? byId(id)?.totalBytes,
     );
-    final ValueNotifier<DownloadProgress>? notifier = _progress[id];
     if (notifier == null) {
       _progress[id] = ValueNotifier<DownloadProgress>(progress);
     } else {

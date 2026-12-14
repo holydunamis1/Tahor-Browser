@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/models/download_item.dart';
 
 void main() {
-  final DateTime created = DateTime.utc(2026, 12, 14, 9, 30);
+  final DateTime created = DateTime.fromMillisecondsSinceEpoch(1765704600000);
 
   DownloadItem base({
     DownloadStatus status = DownloadStatus.running,
