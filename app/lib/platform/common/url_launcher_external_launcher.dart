@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:open_file/open_file.dart' as open_file;
 import 'package:url_launcher/url_launcher.dart' as launcher;
 
 import '../../core/contracts/external_launcher.dart';
@@ -6,12 +7,27 @@ import '../../core/contracts/external_launcher.dart';
 /// Starts [uri] outside the app and says whether anything handled it.
 typedef UrlLaunchFunction = Future<bool> Function(Uri uri);
 
-/// [ExternalLauncher] over `url_launcher`.
+/// Opens the file at a path in another app and says whether one did.
+typedef FileOpenFunction = Future<bool> Function(String path, String? mimeType);
+
+/// [ExternalLauncher] over `url_launcher` and `open_file`.
 class UrlLauncherExternalLauncher implements ExternalLauncher {
-  UrlLauncherExternalLauncher({UrlLaunchFunction? launch})
-    : _launch = launch ?? _systemLaunch;
+  UrlLauncherExternalLauncher({
+    UrlLaunchFunction? launch,
+    FileOpenFunction? openFile,
+  }) : _launch = launch ?? _systemLaunch,
+       _openFile = openFile ?? _systemOpenFile;
 
   final UrlLaunchFunction _launch;
+  final FileOpenFunction _openFile;
+
+  static Future<bool> _systemOpenFile(String path, String? mimeType) async {
+    final open_file.OpenResult result = await open_file.OpenFile.open(
+      path,
+      type: mimeType,
+    );
+    return result.type == open_file.ResultType.done;
+  }
 
   static Future<bool> _systemLaunch(Uri uri) =>
       launcher.launchUrl(uri, mode: launcher.LaunchMode.externalApplication);
@@ -55,5 +71,17 @@ class UrlLauncherExternalLauncher implements ExternalLauncher {
       return Future<bool>.value(false);
     }
     return launch(uri);
+  }
+
+  @override
+  Future<bool> openFile(String path, {String? mimeType}) async {
+    if (path.isEmpty) {
+      return false;
+    }
+    try {
+      return await _openFile(path, mimeType);
+    } on Exception {
+      return false;
+    }
   }
 }

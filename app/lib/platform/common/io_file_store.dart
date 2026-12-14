@@ -89,6 +89,12 @@ class IoFileStore implements FileStore {
   }
 
   @override
+  Future<String?> pathOf(String namespace, String key) async {
+    final File file = await _file(namespace, key);
+    return await file.exists() ? file.path : null;
+  }
+
+  @override
   Future<List<FileEntry>> list(String namespace) async {
     final Directory dir = await _dir(namespace);
     final List<FileEntry> entries = <FileEntry>[];

@@ -52,6 +52,9 @@ class TestSigner {
 class FakeHttpClient implements ProgressHttpClient {
   final Map<String, HttpResult> responses = <String, HttpResult>{};
   final List<String> requested = <String>[];
+
+  /// The headers of each request, in order.
+  final List<Map<String, String>> requestHeaders = <Map<String, String>>[];
   Object? failWith;
 
   void answer(String url, List<int> body, {int status = 200}) {
@@ -65,6 +68,7 @@ class FakeHttpClient implements ProgressHttpClient {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     requested.add(url.toString());
+    requestHeaders.add(headers);
     final Object? error = failWith;
     if (error != null) {
       throw error;

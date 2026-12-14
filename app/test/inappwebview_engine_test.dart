@@ -18,6 +18,9 @@ class FakeLauncher implements ExternalLauncher {
 
   @override
   Future<bool> openInSystemBrowser(Uri uri) async => true;
+
+  @override
+  Future<bool> openFile(String path, {String? mimeType}) async => true;
 }
 
 NavigationAction action(String url, {bool main = true, bool? gesture}) =>

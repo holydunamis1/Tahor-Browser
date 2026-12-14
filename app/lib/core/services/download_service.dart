@@ -1,0 +1,553 @@
+import 'dart:async';
+
+import '../constants/app_constants.dart';
+import '../contracts/cookie_store.dart';
+import '../contracts/download_engine.dart';
+import '../contracts/file_store.dart';
+import '../contracts/http_client.dart';
+import '../error/error_taxonomy.dart';
+import '../models/download_item.dart';
+import '../providers/downloads_provider.dart';
+import '../utils/file_name_utils.dart';
+import 'blob_handler.dart';
+
+/// A file the web view was asked to download.
+class DownloadSource {
+  const DownloadSource({
+    required this.url,
+    this.fileName,
+    this.mimeType,
+    this.contentLength,
+    this.method = 'GET',
+    this.userAgent,
+    this.referer,
+  });
+
+  final Uri url;
+
+  /// The name the server (`Content-Disposition`) or the page suggested.
+  final String? fileName;
+  final String? mimeType;
+
+  /// The size the server announced, or null when it did not.
+  final int? contentLength;
+
+  /// `GET` for a link. A form can post, which cannot be downloaded here.
+  final String method;
+
+  /// The web view's user agent, for the request.
+  final String? userAgent;
+
+  /// The page the download was started from.
+  final Uri? referer;
+}
+
+/// Starts downloads, sends each one down the right path, and keeps the list.
+///
+/// Three paths, by the kind of address:
+///
+/// 1. **Background** (`background_downloader`, through [DownloadEngine]) for
+///    every `https` file, signed in or not: it carries on with the app in the
+///    background, and pauses and resumes when the server allows it. The
+///    request carries the web view's cookies, user agent and referer.
+/// 2. **Foreground**, in Dart, with no pause, only for an `http` address on
+///    iPhone, where the background transfer service needs `https`.
+/// 3. **Blob** for `blob:` and `data:` addresses, read out of the page by
+///    script (see `blobCaptureScript`), at most
+///    [AppConstants.blobCeilingBytes].
+///
+/// A POST, an HLS or DASH stream and any other kind of address raise a
+/// [DownloadException] with [DownloadFailure.notSupported]; nothing is
+/// started.
+class DownloadService {
+  DownloadService({
+    required this._engine,
+    required this._cookies,
+    required this._http,
+    required this._files,
+    required this._downloads,
+    required this.isIos,
+    String? Function()? userAgent,
+    Future<void> Function(Uri url, String? fileName)? requestBlob,
+    DateTime Function()? clock,
+    String Function()? idGenerator,
+  }) : _userAgent = userAgent,
+       _requestBlob = requestBlob,
+       _clock = clock ?? DateTime.now,
+       _idGenerator = idGenerator;
+
+  final DownloadEngine _engine;
+  final CookieStore _cookies;
+  final ProgressHttpClient _http;
+  final FileStore _files;
+  final DownloadsProvider _downloads;
+
+  /// Whether this is an iPhone, which decides where `http` downloads go.
+  final bool isIos;
+  final String? Function()? _userAgent;
+
+  /// Asks the page to send the blob at an address (the script's
+  /// `__tahorBlobFetch`); null where the engine cannot.
+  final Future<void> Function(Uri url, String? fileName)? _requestBlob;
+  final DateTime Function() _clock;
+  final String Function()? _idGenerator;
+
+  /// The folder, in the app's own storage, of files this service writes.
+  static const String namespace = 'downloads';
+
+  /// The longest a foreground download may take.
+  static const Duration foregroundTimeout = Duration(minutes: 5);
+
+  final List<StreamSubscription<Object?>> _subscriptions =
+      <StreamSubscription<Object?>>[];
+  final Set<String> _cancelled = <String>{};
+  int _counter = 0;
+
+  late final BlobHandler _blobs = BlobHandler(
+    files: _files,
+    onStart: _onBlobStart,
+    onResult: _onBlobResult,
+  );
+
+  /// Starts listening to the engine. Call once.
+  void start() {
+    _subscriptions
+      ..add(_engine.statuses.listen(_onStatus))
+      ..add(
+        _engine.progress.listen(
+          (EngineProgress p) =>
+              _downloads.reportProgress(p.id, p.receivedBytes, p.totalBytes),
+        ),
+      );
+  }
+
+  /// Which path an address takes. Throws [DownloadException] with
+  /// [DownloadFailure.notSupported] for what cannot be downloaded.
+  static DownloadTier tierFor(
+    Uri url, {
+    required bool isIos,
+    String method = 'GET',
+    String? mimeType,
+  }) {
+    final String scheme = url.scheme.toLowerCase();
+    if (scheme == 'blob' || scheme == 'data') {
+      return DownloadTier.blob;
+    }
+    if (method.toUpperCase() != 'GET') {
+      throw const DownloadException(
+        DownloadFailure.notSupported,
+        detail: 'only GET downloads are supported',
+      );
+    }
+    if ((scheme != 'https' && scheme != 'http') || url.host.isEmpty) {
+      throw DownloadException(
+        DownloadFailure.notSupported,
+        detail: 'unsupported scheme $scheme',
+      );
+    }
+    if (isStreamingManifest(url, mimeType)) {
+      throw const DownloadException(
+        DownloadFailure.notSupported,
+        detail: 'streams are not supported',
+      );
+    }
+    return scheme == 'http' && isIos
+        ? DownloadTier.foreground
+        : DownloadTier.background;
+  }
+
+  /// Starts a download and returns its list entry. For a blob or data
+  /// address the entry appears when the page starts sending it, so this
+  /// returns null.
+  Future<DownloadItem?> download(DownloadSource source) async {
+    final DownloadTier tier = tierFor(
+      source.url,
+      isIos: isIos,
+      method: source.method,
+      mimeType: source.mimeType,
+    );
+    if (tier == DownloadTier.blob) {
+      final Future<void> Function(Uri, String?)? request = _requestBlob;
+      if (request == null) {
+        throw const DownloadException(
+          DownloadFailure.notSupported,
+          detail: 'no way to read a blob here',
+        );
+      }
+      await request(source.url, source.fileName);
+      return null;
+    }
+    final String name = uniqueFileName(
+      fileNameFor(
+        url: source.url,
+        suggested: source.fileName,
+        mimeType: source.mimeType,
+      ),
+      _downloads.fileNames,
+    );
+    final int? length = source.contentLength;
+    final DownloadItem item = DownloadItem(
+      id: _newId(),
+      url: source.url.toString(),
+      fileName: name,
+      tier: tier,
+      status: DownloadStatus.queued,
+      createdAt: _clock(),
+      mimeType: normalizeMimeType(source.mimeType),
+      totalBytes: length != null && length > 0 ? length : null,
+      referer: _webAddress(source.referer),
+    );
+    await _downloads.put(item);
+    final Map<String, String> headers = await _headersFor(
+      source.url,
+      userAgent: source.userAgent ?? _userAgent?.call(),
+      referer: item.referer,
+    );
+    if (tier == DownloadTier.background) {
+      await _startBackground(item, headers);
+    } else {
+      unawaited(_runForeground(item, headers));
+    }
+    return item;
+  }
+
+  /// Pauses a download whose server allows it.
+  Future<void> pause(String id) async {
+    final DownloadItem? item = _downloads.byId(id);
+    if (item == null || !item.canPause) {
+      return;
+    }
+    if (!await _engine.pause(id)) {
+      // The server cannot resume after all: stop offering to pause.
+      await _downloads.put(item.copyWith(resumable: false));
+    }
+  }
+
+  /// Resumes a paused download.
+  Future<void> resume(String id) async {
+    final DownloadItem? item = _downloads.byId(id);
+    if (item == null || !item.canResume) {
+      return;
+    }
+    if (!await _engine.resume(id)) {
+      await _fail(item, DownloadFailure.network);
+    }
+  }
+
+  /// Stops a download that is queued, running or paused.
+  Future<void> cancel(String id) async {
+    final DownloadItem? item = _downloads.byId(id);
+    if (item == null || !item.canCancel) {
+      return;
+    }
+    switch (item.tier) {
+      case DownloadTier.background:
+        await _engine.cancel(id);
+      case DownloadTier.foreground:
+        _cancelled.add(id);
+      case DownloadTier.blob:
+        _blobs.cancel(_scriptId(id));
+    }
+    await _downloads.put(
+      item.copyWith(status: DownloadStatus.canceled, failure: null),
+    );
+  }
+
+  /// Starts a failed or canceled download again, in place of the old entry.
+  /// Null when it cannot be: a blob has no address to ask again.
+  Future<DownloadItem?> retry(String id) async {
+    final DownloadItem? item = _downloads.byId(id);
+    if (item == null || !item.canRetry) {
+      return null;
+    }
+    final Uri? url = Uri.tryParse(item.url);
+    if (url == null) {
+      return null;
+    }
+    await delete(id);
+    return download(
+      DownloadSource(
+        url: url,
+        fileName: item.fileName,
+        mimeType: item.mimeType,
+        referer: item.referer == null ? null : Uri.tryParse(item.referer!),
+      ),
+    );
+  }
+
+  /// Removes a download from the list, stopping it first when it is running,
+  /// and deletes the file the app itself keeps.
+  Future<void> delete(String id) async {
+    final DownloadItem? item = _downloads.byId(id);
+    if (item == null) {
+      return;
+    }
+    if (item.isActive) {
+      await cancel(id);
+    }
+    await _downloads.remove(id);
+    switch (item.tier) {
+      case DownloadTier.background:
+        await _engine.forget(id);
+      case DownloadTier.foreground:
+      case DownloadTier.blob:
+        try {
+          await _files.delete(namespace, storageKeyFor(id, item.fileName));
+        } on Exception {
+          // The file is gone or cannot be deleted; the entry is removed anyway.
+        }
+    }
+  }
+
+  /// Handles a message from the page script that sends blobs and answers it
+  /// (`ok` or `abort`).
+  Future<String> handleBlobMessage(Object? message) => _blobs.handle(message);
+
+  void dispose() {
+    for (final StreamSubscription<Object?> subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
+  }
+
+  // ---- The background path.
+
+  Future<void> _startBackground(
+    DownloadItem item,
+    Map<String, String> headers,
+  ) async {
+    try {
+      await _engine.start(
+        DownloadRequest(
+          id: item.id,
+          url: Uri.parse(item.url),
+          fileName: item.fileName,
+          headers: headers,
+        ),
+      );
+    } on Exception {
+      await _fail(item, DownloadFailure.network);
+    }
+  }
+
+  Future<void> _onStatus(EngineStatus status) async {
+    final DownloadItem? item = _downloads.byId(status.id);
+    if (item == null) {
+      return;
+    }
+    final bool terminal =
+        status.state == EngineState.completed ||
+        status.state == EngineState.failed ||
+        status.state == EngineState.canceled;
+    // A late report about something that has ended changes nothing.
+    if (!item.isActive && !terminal) {
+      return;
+    }
+    final int received = _downloads.progressOf(item.id).value.receivedBytes;
+    final int? total = status.totalBytes ?? item.totalBytes;
+    switch (status.state) {
+      case EngineState.queued:
+        await _downloads.put(item.copyWith(status: DownloadStatus.queued));
+      case EngineState.running:
+        await _downloads.put(
+          item.copyWith(
+            status: DownloadStatus.running,
+            totalBytes: total,
+            resumable: status.canResume ?? item.resumable,
+          ),
+        );
+      case EngineState.paused:
+        await _downloads.put(
+          item.copyWith(
+            status: DownloadStatus.paused,
+            receivedBytes: received,
+            totalBytes: total,
+            resumable: true,
+          ),
+        );
+      case EngineState.completed:
+        await _downloads.put(
+          item.copyWith(
+            status: DownloadStatus.completed,
+            receivedBytes: total ?? received,
+            totalBytes: total,
+            savedPath: status.savedPath,
+            failure: null,
+          ),
+        );
+      case EngineState.failed:
+        await _downloads.put(
+          item.copyWith(
+            status: DownloadStatus.failed,
+            receivedBytes: received,
+            failure: status.storageProblem
+                ? DownloadFailure.storage
+                : (status.httpStatus != null
+                      ? DownloadFailure.http
+                      : DownloadFailure.network),
+          ),
+        );
+      case EngineState.canceled:
+        await _downloads.put(
+          item.copyWith(status: DownloadStatus.canceled, failure: null),
+        );
+    }
+  }
+
+  // ---- The foreground path.
+
+  Future<void> _runForeground(
+    DownloadItem item,
+    Map<String, String> headers,
+  ) async {
+    await _downloads.put(item.copyWith(status: DownloadStatus.running));
+    try {
+      final HttpResult result = await _http.getWithProgress(
+        Uri.parse(item.url),
+        headers: headers,
+        timeout: foregroundTimeout,
+        maxBytes: AppConstants.foregroundDownloadCeilingBytes,
+        onProgress: (int received, int? total) {
+          if (!_cancelled.contains(item.id)) {
+            _downloads.reportProgress(item.id, received, total);
+          }
+        },
+      );
+      if (_cancelled.remove(item.id)) {
+        return;
+      }
+      if (!result.isOk) {
+        await _fail(item, DownloadFailure.http);
+        return;
+      }
+      final String key = storageKeyFor(item.id, item.fileName);
+      await _files.write(namespace, key, result.bytes);
+      final String? path = await _files.pathOf(namespace, key);
+      await _downloads.put(
+        item.copyWith(
+          status: DownloadStatus.completed,
+          receivedBytes: result.bytes.length,
+          totalBytes: result.bytes.length,
+          savedPath: path,
+          failure: null,
+        ),
+      );
+    } on DownloadTooLarge {
+      if (!_cancelled.remove(item.id)) {
+        await _fail(item, DownloadFailure.tooLarge);
+      }
+    } on StorageError {
+      if (!_cancelled.remove(item.id)) {
+        await _fail(item, DownloadFailure.storage);
+      }
+    } on Exception {
+      if (!_cancelled.remove(item.id)) {
+        await _fail(item, DownloadFailure.network);
+      }
+    }
+  }
+
+  // ---- The blob path.
+
+  String _blobItemId(String scriptId) => 'blob-$scriptId';
+
+  String _scriptId(String itemId) =>
+      itemId.startsWith('blob-') ? itemId.substring('blob-'.length) : itemId;
+
+  String? _onBlobStart(BlobStart start) {
+    final String id = _blobItemId(start.id);
+    // A page that sends the same id twice must not replace an earlier entry.
+    if (_downloads.byId(id) != null) {
+      return null;
+    }
+    final String name = uniqueFileName(
+      fileNameFor(
+        url: Uri(scheme: 'blob'),
+        suggested: start.name,
+        mimeType: start.mimeType,
+      ),
+      _downloads.fileNames,
+    );
+    unawaited(
+      _downloads.put(
+        DownloadItem(
+          id: id,
+          url: 'blob:',
+          fileName: name,
+          tier: DownloadTier.blob,
+          status: DownloadStatus.running,
+          createdAt: _clock(),
+          mimeType: start.mimeType,
+          totalBytes: start.sizeBytes,
+        ),
+      ),
+    );
+    return storageKeyFor(id, name);
+  }
+
+  Future<void> _onBlobResult(BlobResult result) async {
+    final DownloadItem? item = _downloads.byId(_blobItemId(result.id));
+    if (item == null || !item.isActive) {
+      return;
+    }
+    final DownloadFailure? failure = result.failure;
+    if (failure != null) {
+      await _downloads.put(
+        item.copyWith(
+          status: DownloadStatus.failed,
+          failure: failure,
+          totalBytes: result.sizeBytes ?? item.totalBytes,
+        ),
+      );
+      return;
+    }
+    final String? path = result.key == null
+        ? null
+        : await _files.pathOf(namespace, result.key!);
+    await _downloads.put(
+      item.copyWith(
+        status: DownloadStatus.completed,
+        receivedBytes: result.sizeBytes,
+        totalBytes: result.sizeBytes,
+        savedPath: path,
+        failure: null,
+      ),
+    );
+  }
+
+  // ---- Shared.
+
+  Future<void> _fail(DownloadItem item, DownloadFailure failure) => _downloads
+      .put(item.copyWith(status: DownloadStatus.failed, failure: failure));
+
+  /// The request headers: the web view's cookies for this address, its user
+  /// agent and the page it came from. Cookies go only to the address they
+  /// belong to; an unreadable cookie store means no cookies.
+  Future<Map<String, String>> _headersFor(
+    Uri url, {
+    String? userAgent,
+    String? referer,
+  }) async {
+    String? cookie;
+    try {
+      cookie = await _cookies.cookieHeaderFor(url);
+    } on Exception {
+      cookie = null;
+    }
+    return <String, String>{
+      if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+      if (userAgent != null && userAgent.isNotEmpty) 'User-Agent': userAgent,
+      if (referer != null && referer.isNotEmpty) 'Referer': referer,
+    };
+  }
+
+  /// [uri] as text when it is a web address, otherwise null.
+  static String? _webAddress(Uri? uri) =>
+      uri != null && (uri.isScheme('http') || uri.isScheme('https'))
+      ? uri.toString()
+      : null;
+
+  String _newId() =>
+      _idGenerator?.call() ??
+      'd${_clock().microsecondsSinceEpoch.toRadixString(36)}${_counter++}';
+}

@@ -7,6 +7,8 @@ import 'package:tahorbrowser/core/contracts/app_info.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/contracts/default_browser.dart';
+import 'package:tahorbrowser/core/contracts/cookie_store.dart';
+import 'package:tahorbrowser/core/contracts/download_engine.dart';
 import 'package:tahorbrowser/core/contracts/external_launcher.dart';
 import 'package:tahorbrowser/core/contracts/file_store.dart';
 import 'package:tahorbrowser/core/contracts/fullscreen.dart';
@@ -226,6 +228,7 @@ class FakeBrowserEngine implements BrowserEngine {
 class FakeLauncher implements ExternalLauncher {
   final List<Uri> systemBrowser = <Uri>[];
   final List<Uri> apps = <Uri>[];
+  final List<(String, String?)> files = <(String, String?)>[];
 
   @override
   Future<bool> openInSystemBrowser(Uri uri) async {
@@ -236,6 +239,12 @@ class FakeLauncher implements ExternalLauncher {
   @override
   Future<bool> openExternalApp(Uri uri) async {
     apps.add(uri);
+    return true;
+  }
+
+  @override
+  Future<bool> openFile(String path, {String? mimeType}) async {
+    files.add((path, mimeType));
     return true;
   }
 }
@@ -283,6 +292,12 @@ class FakeFileStore implements FileStore {
   @override
   Future<bool> delete(String namespace, String key) async =>
       data[namespace]?.remove(key) != null;
+
+  @override
+  Future<String?> pathOf(String namespace, String key) async =>
+      data[namespace]?.containsKey(key) == true
+      ? '/files/$namespace/$key'
+      : null;
 
   @override
   Future<List<FileEntry>> list(String namespace) async => <FileEntry>[
@@ -548,5 +563,152 @@ class FakeDefaultBrowser implements DefaultBrowser {
   Future<DefaultBrowserOutcome> requestDefault() async {
     requests++;
     return outcome;
+  }
+}
+
+/// A [LocalDatabase] that understands the statements the downloads provider
+/// runs, and keeps its rows in memory. Real SQL is covered by the integration
+/// tests on a device.
+class FakeDownloadsDatabase implements LocalDatabase {
+  final Map<String, Map<String, Object?>> rows =
+      <String, Map<String, Object?>>{};
+  bool failReads = false;
+  bool failWrites = false;
+  bool opened = true;
+
+  static const List<String> columns = <String>[
+    'id',
+    'url',
+    'file_name',
+    'mime_type',
+    'total_bytes',
+    'received_bytes',
+    'status',
+    'tier',
+    'saved_path',
+    'created_at',
+    'failure',
+    'resumable',
+    'referer',
+  ];
+
+  @override
+  bool get isOpen => opened;
+
+  @override
+  Future<void> open(DatabaseSchema schema) async => opened = true;
+
+  @override
+  Future<void> execute(
+    String sql, [
+    List<Object?> arguments = const <Object?>[],
+  ]) async {
+    if (failWrites) {
+      throw StateError('write failed');
+    }
+    if (sql.startsWith('INSERT OR REPLACE INTO downloads')) {
+      rows[arguments[0]! as String] = <String, Object?>{
+        for (int i = 0; i < columns.length; i++) columns[i]: arguments[i],
+      };
+    } else if (sql.startsWith('DELETE FROM downloads WHERE id')) {
+      rows.remove(arguments[0]);
+    } else {
+      throw StateError('unexpected statement: $sql');
+    }
+  }
+
+  @override
+  Future<List<DbRow>> query(
+    String sql, [
+    List<Object?> arguments = const <Object?>[],
+  ]) async {
+    if (failReads) {
+      throw StateError('read failed');
+    }
+    return <DbRow>[
+      for (final Map<String, Object?> r in rows.values) <String, Object?>{...r},
+    ];
+  }
+
+  @override
+  Future<T> transaction<T>(Future<T> Function(SqlExecutor txn) action) =>
+      action(this);
+
+  @override
+  Future<void> close() async => opened = false;
+}
+
+/// A [DownloadEngine] that records what it is asked and lets a test say what
+/// happens next.
+class FakeDownloadEngine implements DownloadEngine {
+  final List<DownloadRequest> started = <DownloadRequest>[];
+  final List<String> paused = <String>[];
+  final List<String> resumed = <String>[];
+  final List<String> canceled = <String>[];
+  final List<String> forgotten = <String>[];
+  bool canPause = true;
+  bool canResume = true;
+  Object? failStart;
+
+  final StreamController<EngineProgress> _progress =
+      StreamController<EngineProgress>.broadcast();
+  final StreamController<EngineStatus> _statuses =
+      StreamController<EngineStatus>.broadcast();
+
+  @override
+  Future<void> start(DownloadRequest request) async {
+    final Object? error = failStart;
+    if (error != null) {
+      throw error;
+    }
+    started.add(request);
+  }
+
+  @override
+  Future<bool> pause(String id) async {
+    paused.add(id);
+    return canPause;
+  }
+
+  @override
+  Future<bool> resume(String id) async {
+    resumed.add(id);
+    return canResume;
+  }
+
+  @override
+  Future<bool> cancel(String id) async {
+    canceled.add(id);
+    return true;
+  }
+
+  @override
+  Future<void> forget(String id) async => forgotten.add(id);
+
+  @override
+  Stream<EngineProgress> get progress => _progress.stream;
+
+  @override
+  Stream<EngineStatus> get statuses => _statuses.stream;
+
+  void report(EngineStatus status) => _statuses.add(status);
+
+  void reportProgress(String id, int received, int? total) =>
+      _progress.add(EngineProgress(id, received, total));
+}
+
+/// A [CookieStore] with a cookie header per host.
+class FakeCookieStore implements CookieStore {
+  final Map<String, String> byHost = <String, String>{};
+  bool fail = false;
+  final List<Uri> asked = <Uri>[];
+
+  @override
+  Future<String?> cookieHeaderFor(Uri url) async {
+    asked.add(url);
+    if (fail) {
+      throw StateError('cookies unavailable');
+    }
+    return byHost[url.host];
   }
 }

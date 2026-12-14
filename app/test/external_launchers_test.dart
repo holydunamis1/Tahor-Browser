@@ -85,6 +85,40 @@ void main() {
     });
   });
 
+  group('opening a saved file', () {
+    test('hands the path and type to the opener', () async {
+      final List<(String, String?)> opened = <(String, String?)>[];
+      final UrlLauncherExternalLauncher l = UrlLauncherExternalLauncher(
+        openFile: (String path, String? type) async {
+          opened.add((path, type));
+          return true;
+        },
+      );
+      expect(
+        await l.openFile('/files/a.pdf', mimeType: 'application/pdf'),
+        isTrue,
+      );
+      expect(await l.openFile('/files/b'), isTrue);
+      expect(opened, <(String, String?)>[
+        ('/files/a.pdf', 'application/pdf'),
+        ('/files/b', null),
+      ]);
+    });
+
+    test('an empty path, no app, or a platform failure is false', () async {
+      final UrlLauncherExternalLauncher none = UrlLauncherExternalLauncher(
+        openFile: (String path, String? type) async => false,
+      );
+      expect(await none.openFile('/files/a.pdf'), isFalse);
+      expect(await none.openFile(''), isFalse);
+      final UrlLauncherExternalLauncher broken = UrlLauncherExternalLauncher(
+        openFile: (String path, String? type) async =>
+            throw Exception('no activity'),
+      );
+      expect(await broken.openFile('/files/a.pdf'), isFalse);
+    });
+  });
+
   group('AndroidExternalLauncher', () {
     const String link =
         'intent://scan/#Intent;scheme=zxing;package=com.google.zxing.client.android;'

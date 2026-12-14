@@ -22,6 +22,10 @@ abstract interface class FileStore {
   /// True when a file was removed.
   Future<bool> delete(String namespace, String key);
 
+  /// Where the file is on disk, or null when there is no such file. For
+  /// handing a saved file to another app.
+  Future<String?> pathOf(String namespace, String key);
+
   Future<List<FileEntry>> list(String namespace);
 
   /// Removes every file of [namespace].
