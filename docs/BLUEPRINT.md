@@ -880,6 +880,8 @@ Modified: `external_launcher.dart` (adds `openFile`). Tests: `blob_handler_test`
 
 Run: branch `batch/b23`, commit `b23: download core`.
 
+**As built:** see D-137.
+
 ### B24. Downloader engine and cookies
 
 - `app/lib/platform/common/webview_cookie_store.dart`. Contains: `CookieStore` over the plugin's cookie manager.

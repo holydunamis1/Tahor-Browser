@@ -27,6 +27,19 @@ void main() {
     expect(await store.read('ns', 'k'), bytes(<int>[1, 2, 3]));
   });
 
+  test(
+    'the path of a file is where it is, and a missing file has none',
+    () async {
+      await store.write('ns', 'k', bytes(<int>[1]));
+      final String? path = await store.pathOf('ns', 'k');
+      expect(path, isNotNull);
+      expect(await File(path!).readAsBytes(), bytes(<int>[1]));
+      expect(await store.pathOf('ns', 'nope'), isNull);
+      await store.delete('ns', 'k');
+      expect(await store.pathOf('ns', 'k'), isNull);
+    },
+  );
+
   test('reading a missing file gives null', () async {
     expect(await store.read('ns', 'nope'), isNull);
   });

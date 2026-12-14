@@ -42,6 +42,13 @@ abstract final class AppConstants {
   /// Largest blob or data download accepted, in bytes (20 MB).
   static const int blobCeilingBytes = 20 * 1024 * 1024;
 
+  /// Size of each piece a blob is sent in from the page, before base64.
+  static const int blobChunkBytes = 256 * 1024;
+
+  /// Largest file the foreground downloader keeps in memory (64 MiB). It is
+  /// used only for `http` addresses on iPhone, which are rare.
+  static const int foregroundDownloadCeilingBytes = 64 * 1024 * 1024;
+
   static const String defaultSearchEngineId = 'duckduckgo';
 
   static const List<SearchEngine> searchEngines = <SearchEngine>[
