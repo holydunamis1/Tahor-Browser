@@ -48,6 +48,12 @@ sleep 2
 snap 03b-shield-sheet
 adb shell input keyevent 4 || true
 sleep 1
+# The menu on a loaded page: find in page, print and the page rows are here.
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+snap 03c-menu-on-page
+adb shell input keyevent 4 || true
+sleep 1
 # The tab count button is the middle chip of the bottom bar.
 tap $((W / 2)) $((H * 91 / 100))
 sleep 3
@@ -68,12 +74,59 @@ sleep 1
 snap 09-settings-scrolled
 adb shell input keyevent 4 || true
 sleep 1
+
+# ---- Links from other apps, through the real Android intent path (B22a).
+# Whether the system lists this app for web links.
+adb shell pm query-activities --brief -a android.intent.action.VIEW \
+  -c android.intent.category.BROWSABLE -d "https://example.com/" > intents.log 2>&1 || true
+echo "--- activities the system offers for a web link:"
+cat intents.log | head -20
+if grep -q "$pkg" intents.log; then
+  echo "INTENT-CHECK OK: the system lists $pkg for web links"
+else
+  echo "INTENT-CHECK FAIL: $pkg is not offered for web links"
+  intent_failed=1
+fi
+adb shell cmd role get-role-holders --user 0 android.app.role.BROWSER 2>&1 | head -3 || true
+instances() {
+  adb shell dumpsys activity activities | tr -d '\r' \
+    | grep -E "Hist #[0-9]+: ActivityRecord" | grep -c "$pkg/" || true
+}
+# The app is running: a link reaches the running copy (onNewIntent).
+adb shell am start -W -a android.intent.action.VIEW -d "https://en.m.wikipedia.org/wiki/Lagos" \
+  -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 12
+snap 10-link-while-running
+echo "INTENT-CHECK: activity copies after a link while running: $(instances)"
+if [ "$(instances)" -gt 1 ]; then
+  echo "INTENT-CHECK FAIL: more than one copy of the activity is running"
+  intent_failed=1
+fi
+# The app is not running: the link starts it.
+adb shell am force-stop "$pkg" || true
+sleep 2
+adb logcat -c
+adb shell am start -W -a android.intent.action.VIEW -d "https://en.m.wikipedia.org/wiki/Abuja" \
+  -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 15
+snap 11-link-cold-start
+if [ -z "$(adb shell pidof "$pkg" | tr -d '\r')" ]; then
+  echo "INTENT-CHECK FAIL: the app is not running after a link started it"
+  intent_failed=1
+else
+  echo "INTENT-CHECK OK: the app is running after a link started it"
+fi
 adb shell cmd uimode night yes || true
 sleep 3
 snap 07-phone-dark-mode
 adb shell cmd uimode night no || true
 echo "SCREENSHOTS: $(ls shots | wc -l) taken at ${W}x${H}"
 
+adb logcat -d -b crash 2>&1 | tail -60 > crash.log
+if [ "${intent_failed:-0}" = 1 ]; then
+  echo "LAUNCH-CHECK FAIL: a link from another app was not handled (see INTENT-CHECK lines)"
+  exit 1
+fi
 if [ -z "$pid" ] || grep -q "FATAL EXCEPTION" crash.log; then
   echo "LAUNCH-CHECK FAIL: the app is not running or crashed (pid='${pid}')"
   exit 1
