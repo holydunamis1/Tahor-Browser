@@ -109,7 +109,7 @@ class _PremiumRowState extends State<PremiumRow> {
                       if (widget.subtitle != null)
                         Text(
                           widget.subtitle!,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.text.footnote.copyWith(
                             color: theme.palette.textSecondary,
