@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/contracts/download_engine.dart';
-import 'package:tahorbrowser/core/contracts/http_client.dart';
 import 'package:tahorbrowser/core/error/error_taxonomy.dart';
 import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/providers/downloads_provider.dart';

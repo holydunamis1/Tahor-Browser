@@ -53,13 +53,13 @@ class BlobResult {
 /// few blobs are received at once, and nothing over the ceiling is kept.
 class BlobHandler {
   BlobHandler({
-    required FileStore files,
+    required this._files,
     required this.onStart,
     required this.onResult,
     this.ceilingBytes = AppConstants.blobCeilingBytes,
     this.namespace = 'downloads',
     this.maxSessions = 4,
-  }) : _files = files;
+  });
 
   final FileStore _files;
 

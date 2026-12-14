@@ -67,14 +67,11 @@ class DownloadService {
     required this._files,
     required this._downloads,
     required this.isIos,
-    String? Function()? userAgent,
-    Future<void> Function(Uri url, String? fileName)? requestBlob,
+    this._userAgent,
+    this._requestBlob,
     DateTime Function()? clock,
-    String Function()? idGenerator,
-  }) : _userAgent = userAgent,
-       _requestBlob = requestBlob,
-       _clock = clock ?? DateTime.now,
-       _idGenerator = idGenerator;
+    this._idGenerator,
+  }) : _clock = clock ?? DateTime.now;
 
   final DownloadEngine _engine;
   final CookieStore _cookies;
