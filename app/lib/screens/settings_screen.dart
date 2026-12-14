@@ -54,7 +54,7 @@ class SettingsScreen extends StatelessWidget {
               if (deps.defaultBrowser.isSupported)
                 SettingTile(
                   title: l10n.settingsDefaultBrowser,
-                  glyph: AppIcons.globe,
+                  glyph: AppIcons.browser,
                   onTap: () => unawaited(_askDefaultBrowser(context, deps)),
                 ),
               SectionHeader(l10n.settingsAppearance),

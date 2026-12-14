@@ -151,6 +151,10 @@ abstract final class AppIcons {
     regular: PhosphorIconsRegular.copy,
     bold: PhosphorIconsBold.copy,
   );
+  static const AppIconGlyph browser = AppIconGlyph(
+    regular: PhosphorIconsRegular.browser,
+    bold: PhosphorIconsBold.browser,
+  );
   static const AppIconGlyph globe = AppIconGlyph(
     regular: PhosphorIconsRegular.globe,
     bold: PhosphorIconsBold.globe,
