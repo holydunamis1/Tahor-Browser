@@ -39,8 +39,10 @@ abstract final class AppConstants {
   /// Live web views kept at once; idle tabs are hibernated (decision D-17).
   static const int maxLiveTabs = 3;
 
-  /// Largest blob or data download accepted, in bytes (20 MB).
-  static const int blobCeilingBytes = 20 * 1024 * 1024;
+  /// Largest blob or data download accepted, in bytes (512 MiB, the largest
+  /// `data:` URL Chromium and Firefox accept). The file is written to disk as
+  /// it arrives, so this is not held in memory.
+  static const int blobCeilingBytes = 512 * 1024 * 1024;
 
   /// Size of each piece a blob is sent in from the page, before base64.
   static const int blobChunkBytes = 256 * 1024;

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/core/contracts/download_engine.dart';
 import 'package:tahorbrowser/core/error/error_taxonomy.dart';
 import 'package:tahorbrowser/core/models/download_item.dart';
@@ -21,6 +22,10 @@ void main() {
   late DownloadsProvider downloads;
   late DownloadService service;
   late List<(Uri, String?)> blobRequests;
+  late List<(Uri, String?)> resendRequests;
+  late int resendFailures;
+  late DateTime now;
+  bool? confirmAnswer;
   late int ids;
 
   DownloadService make({bool isIos = false, bool withBlobRequest = true}) =>
@@ -35,7 +40,14 @@ void main() {
         requestBlob: withBlobRequest
             ? (Uri url, String? name) async => blobRequests.add((url, name))
             : null,
-        clock: () => DateTime.utc(2026, 12, 14).add(Duration(seconds: ids)),
+        confirmResend: confirmAnswer == null
+            ? null
+            : (DownloadSource s) async => confirmAnswer!,
+        requestResend: confirmAnswer == null
+            ? null
+            : (Uri url, String? name) async => resendRequests.add((url, name)),
+        onResendFailed: () => resendFailures++,
+        clock: () => now,
         idGenerator: () => 'd${ids++}',
       );
 
@@ -47,6 +59,10 @@ void main() {
     db = FakeDownloadsDatabase();
     downloads = DownloadsProvider(db, PersistenceGuard());
     blobRequests = <(Uri, String?)>[];
+    resendRequests = <(Uri, String?)>[];
+    resendFailures = 0;
+    now = DateTime.utc(2026, 12, 14, 12);
+    confirmAnswer = true;
     ids = 0;
     service = make()..start();
   });
@@ -603,25 +619,30 @@ void main() {
       expect(done.canRetry, isFalse);
     });
 
-    test('a blob over 20 MB is refused with a clear, final error', () async {
+    test(
+      'a blob over the ceiling is refused with a clear, final error',
+      () async {
+        expect(
+          await service.handleBlobMessage(
+            start('b2abcdef', AppConstants.blobCeilingBytes + 1),
+          ),
+          'abort',
+        );
+        await settle();
+        final DownloadItem refused = item('blob-b2abcdef');
+        expect(refused.status, DownloadStatus.failed);
+        expect(refused.failure, DownloadFailure.blobTooLarge);
+        expect(refused.failure!.code, 'download.blob_too_large');
+        expect(refused.canRetry, isFalse);
+        expect(files.data['downloads'], isNull);
+      },
+    );
+
+    test('a blob of exactly the ceiling is accepted', () async {
       expect(
         await service.handleBlobMessage(
-          start('b2abcdef', 20 * 1024 * 1024 + 1),
+          start('b3abcdef', AppConstants.blobCeilingBytes),
         ),
-        'abort',
-      );
-      await settle();
-      final DownloadItem refused = item('blob-b2abcdef');
-      expect(refused.status, DownloadStatus.failed);
-      expect(refused.failure, DownloadFailure.blobTooLarge);
-      expect(refused.failure!.code, 'download.blob_too_large');
-      expect(refused.canRetry, isFalse);
-      expect(files.data['downloads'], isNull);
-    });
-
-    test('a blob of exactly 20 MB is accepted', () async {
-      expect(
-        await service.handleBlobMessage(start('b3abcdef', 20 * 1024 * 1024)),
         'ok',
       );
     });

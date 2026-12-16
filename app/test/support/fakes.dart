@@ -289,6 +289,33 @@ class FakeFileStore implements FileStore {
   }
 
   @override
+  Future<void> append(String namespace, String key, Uint8List bytes) async {
+    final Object? error = writeError;
+    if (error != null) {
+      throw error;
+    }
+    if (failWrites) {
+      throw StateError('write failed');
+    }
+    final Map<String, Uint8List> folder = data.putIfAbsent(
+      namespace,
+      () => <String, Uint8List>{},
+    );
+    folder[key] = Uint8List.fromList(<int>[...?folder[key], ...bytes]);
+  }
+
+  @override
+  Future<bool> rename(String namespace, String from, String to) async {
+    final Map<String, Uint8List>? folder = data[namespace];
+    final Uint8List? bytes = folder?.remove(from);
+    if (bytes == null) {
+      return false;
+    }
+    folder![to] = bytes;
+    return true;
+  }
+
+  @override
   Future<Uint8List?> read(String namespace, String key) async {
     if (failReads) {
       throw StateError('read failed');
