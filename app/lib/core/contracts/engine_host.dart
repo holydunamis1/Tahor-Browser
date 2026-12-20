@@ -76,6 +76,40 @@ class LongPressTarget {
   final Uri? image;
 }
 
+/// A download the page asked for, as the web view reports it.
+@immutable
+class DownloadOffer {
+  const DownloadOffer({
+    required this.url,
+    this.userAgent,
+    this.mimeType,
+    this.contentLength,
+    this.suggestedFilename,
+  });
+
+  final Uri url;
+
+  /// The web view's user agent; not every platform says.
+  final String? userAgent;
+  final String? mimeType;
+
+  /// The size the server announced, or null when it did not.
+  final int? contentLength;
+
+  /// The name from `Content-Disposition` or the address.
+  final String? suggestedFilename;
+}
+
+/// What the person is told about a download, by name where there is one.
+enum DownloadNotice {
+  started,
+  saved,
+  notSupported,
+  tooLarge,
+  resendFailed,
+  failed,
+}
+
 /// What the engine needs from the app while a page is waiting: an answer for
 /// a dialog or a permission, or a tab for a new window. The web view calls
 /// back into these and holds the page until the future completes, so every
@@ -113,6 +147,13 @@ abstract interface class EngineHost {
 
   /// The person pressed and held a link or an image.
   void longPressed(LongPressTarget target);
+
+  /// The page in [tabId] started a download the web view cannot save itself.
+  Future<void> downloadRequested(String tabId, DownloadOffer offer);
+
+  /// A message from the page script that sends blobs and forms; the answer
+  /// is `ok` to carry on or `abort` to stop. Only the main frame is asked.
+  Future<String> blobMessage(String tabId, Object? message);
 
   /// A page started loading in the main frame of [tabId].
   void pageStarted(String tabId);

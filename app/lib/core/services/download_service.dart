@@ -72,6 +72,7 @@ class DownloadService {
     this._confirmResend,
     this._requestResend,
     this._onResendFailed,
+    this._ensureNotifications,
     DateTime Function()? clock,
     this._idGenerator,
   }) : _clock = clock ?? DateTime.now;
@@ -100,6 +101,12 @@ class DownloadService {
 
   /// Told when the page could not send the form again.
   final void Function()? _onResendFailed;
+
+  /// Asks to show notifications, which a background download's progress uses.
+  /// Called before the first background download of a run; the answer does
+  /// not stop the download.
+  final Future<void> Function()? _ensureNotifications;
+  bool _notificationsAsked = false;
   final DateTime Function() _clock;
   final String Function()? _idGenerator;
 
@@ -134,6 +141,7 @@ class DownloadService {
   /// half-received. Call once.
   void start() {
     unawaited(_deleteLeftovers());
+    unawaited(_reconcile());
     _subscriptions
       ..add(_engine.statuses.listen(_onStatus))
       ..add(
@@ -142,6 +150,23 @@ class DownloadService {
               _downloads.reportProgress(p.id, p.receivedBytes, p.totalBytes),
         ),
       );
+  }
+
+  /// A background download that is listed as going on but that the engine no
+  /// longer has (its records were lost) is marked failed instead of being
+  /// left to run forever.
+  Future<void> _reconcile() async {
+    try {
+      for (final DownloadItem item in List<DownloadItem>.of(_downloads.value)) {
+        if (item.tier == DownloadTier.background &&
+            item.isActive &&
+            !await _engine.knows(item.id)) {
+          await _fail(item, DownloadFailure.interrupted);
+        }
+      }
+    } on Exception {
+      // Left as they were; the engine's reports will correct them.
+    }
   }
 
   Future<void> _deleteLeftovers() async {
@@ -270,6 +295,7 @@ class DownloadService {
       referer: item.referer,
     );
     if (tier == DownloadTier.background) {
+      await _askForNotifications();
       await _startBackground(item, headers);
     } else {
       unawaited(_runForeground(item, headers));
@@ -412,6 +438,19 @@ class DownloadService {
   }
 
   // ---- The background path.
+
+  Future<void> _askForNotifications() async {
+    final Future<void> Function()? ask = _ensureNotifications;
+    if (ask == null || _notificationsAsked) {
+      return;
+    }
+    _notificationsAsked = true;
+    try {
+      await ask();
+    } on Exception {
+      // Without notifications the download still runs.
+    }
+  }
 
   Future<void> _startBackground(
     DownloadItem item,

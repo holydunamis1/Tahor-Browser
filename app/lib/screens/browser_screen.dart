@@ -117,6 +117,48 @@ class _BrowserScreenState extends State<BrowserScreen>
   }
 
   @override
+  void showDownloadNotice(DownloadNotice notice, {String? fileName}) {
+    final AppDependencies? deps = _deps;
+    if (!mounted || deps == null) {
+      return;
+    }
+    final l10n = context.l10n;
+    final String name = fileName ?? l10n.downloadThisFile;
+    switch (notice) {
+      case DownloadNotice.started:
+        deps.feedback.show(l10n.downloadStarted(name));
+      case DownloadNotice.saved:
+        deps.feedback.show(l10n.downloadSaved(name));
+      case DownloadNotice.notSupported:
+        deps.feedback.show(l10n.downloadNotSupported, isError: true);
+      case DownloadNotice.tooLarge:
+        deps.feedback.show(l10n.downloadTooLarge(name), isError: true);
+      case DownloadNotice.resendFailed:
+        deps.feedback.show(l10n.downloadResendFailed, isError: true);
+      case DownloadNotice.failed:
+        deps.feedback.show(l10n.downloadFailed(name), isError: true);
+    }
+  }
+
+  @override
+  Future<bool> askResendForm({required String host, String? fileName}) async {
+    if (!mounted) {
+      return false;
+    }
+    final JsDialogResult? answer = await js_dialog.showJsDialog(
+      context: context,
+      kind: JsDialogKind.confirm,
+      host: host,
+      message: context.l10n.downloadResendMessage(
+        fileName ?? context.l10n.downloadThisFile,
+      ),
+      defaultValue: null,
+      offerPrevent: false,
+    );
+    return answer?.accepted ?? false;
+  }
+
+  @override
   void showPressMenu(LongPressTarget target) {
     final AppDependencies? deps = _deps;
     // Not over another sheet or dialog.

@@ -62,6 +62,10 @@ class EngineStatus {
 
 /// Downloads that carry on with the app in the background (tier 1).
 abstract interface class DownloadEngine {
+  /// Sets the engine up and lets it report what happened while the app was
+  /// closed. Called once, before the first download.
+  Future<void> initialize();
+
   /// Queues [request]. Progress and state come back on the streams.
   Future<void> start(DownloadRequest request);
 
@@ -74,6 +78,11 @@ abstract interface class DownloadEngine {
   /// Stops a download and leaves no partial file. False when it is not one
   /// the engine knows.
   Future<bool> cancel(String id);
+
+  /// Whether the engine still has a download with this id, running, paused or
+  /// finished. False after its records were lost, which leaves a listed
+  /// download with nothing behind it.
+  Future<bool> knows(String id);
 
   /// Removes what the engine keeps about [id] once it is not listed any more.
   Future<void> forget(String id);

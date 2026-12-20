@@ -25,6 +25,8 @@ void main() {
         'android.permission.MODIFY_AUDIO_SETTINGS',
         'android.permission.ACCESS_FINE_LOCATION',
         'android.permission.ACCESS_COARSE_LOCATION',
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
       });
     });
 
@@ -48,6 +50,31 @@ void main() {
         'android.hardware.location.network',
       });
       expect(features.values.toSet(), <String>{'false'});
+    });
+  });
+
+  group('downloads in AndroidManifest.xml', () {
+    final String manifest = stripComments(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+    );
+
+    test('storage permission is for old Android only', () {
+      expect(
+        RegExp(
+          r'android.permission.WRITE_EXTERNAL_STORAGE"\s*android:maxSdkVersion="28"',
+        ).hasMatch(manifest),
+        isTrue,
+      );
+    });
+
+    test('the data transfer foreground service is removed', () {
+      expect(
+        RegExp(
+          r'<service\s+android:name="com.bbflight.background_downloader.UIDTJobService"\s+tools:node="remove"',
+        ).hasMatch(manifest),
+        isTrue,
+      );
+      expect(manifest, contains('xmlns:tools='));
     });
   });
 

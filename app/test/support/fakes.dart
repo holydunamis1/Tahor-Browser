@@ -458,6 +458,17 @@ class FakePermissions implements Permissions {
 
   final List<SitePermissionKind> requested = <SitePermissionKind>[];
   int settingsOpened = 0;
+  bool notifications = false;
+  int notificationRequests = 0;
+
+  @override
+  Future<bool> notificationsGranted() async => notifications;
+
+  @override
+  Future<bool> requestNotifications() async {
+    notificationRequests++;
+    return notifications;
+  }
 
   @override
   Future<OsPermissionStatus> status(SitePermissionKind kind) async =>
@@ -690,12 +701,16 @@ class FakeDownloadEngine implements DownloadEngine {
       StreamController<EngineStatus>.broadcast();
 
   @override
+  Future<void> initialize() async {}
+
+  @override
   Future<void> start(DownloadRequest request) async {
     final Object? error = failStart;
     if (error != null) {
       throw error;
     }
     started.add(request);
+    known.add(request.id);
   }
 
   @override
@@ -715,6 +730,12 @@ class FakeDownloadEngine implements DownloadEngine {
     canceled.add(id);
     return true;
   }
+
+  /// The ids the engine knows; a started download is added.
+  final Set<String> known = <String>{};
+
+  @override
+  Future<bool> knows(String id) async => known.contains(id);
 
   @override
   Future<void> forget(String id) async => forgotten.add(id);

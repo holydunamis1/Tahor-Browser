@@ -30,6 +30,8 @@ void main() {
     pdfRenderer: FakePdfRenderer(),
     incomingLinks: FakeIncomingLinks(),
     defaultBrowser: FakeDefaultBrowser(),
+    downloadEngine: FakeDownloadEngine(),
+    cookieStore: FakeCookieStore(),
   );
 
   test('builds the dependencies over the platform services', () async {

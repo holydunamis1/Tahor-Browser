@@ -75,6 +75,19 @@ snap 09-settings-scrolled
 adb shell input keyevent 4 || true
 sleep 1
 
+# ---- What the finished app declares, after the plugins' manifests are merged.
+# The allowlist in tool/ci_checks.sh reads only our own manifest; this is the
+# list a store reviewer and a person installing the app see.
+AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+if [ -n "$AAPT" ]; then
+  echo "--- merged permissions:"
+  "$AAPT" dump permissions "$apk" 2>&1 | grep -E "uses-permission" | sed 's/^/MERGED-PERMISSION: /' || true
+  echo "--- merged foreground service types:"
+  "$AAPT" dump xmltree "$apk" AndroidManifest.xml 2>&1 | grep -E "foregroundServiceType" | sed 's/^/MERGED-FGS: /' || true
+else
+  echo "MERGED-PERMISSION: aapt not found, merged manifest not listed"
+fi
+
 # ---- Links from other apps, through the real Android intent path (B22a).
 # Whether the system lists this app for web links.
 adb shell pm query-activities --brief -a android.intent.action.VIEW \

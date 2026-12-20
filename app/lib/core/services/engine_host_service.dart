@@ -4,13 +4,17 @@ import '../contracts/browser_engine.dart';
 import '../contracts/engine_host.dart';
 import '../contracts/fullscreen.dart';
 import '../contracts/permissions.dart';
+import '../models/download_item.dart';
 import '../models/js_dialog.dart';
 import '../models/permission_decision.dart';
 import '../models/site_setting.dart';
 import '../models/tab_model.dart';
+import '../providers/downloads_provider.dart';
 import '../providers/site_settings_provider.dart';
 import '../providers/tabs_provider.dart';
+import '../scripts/blob_capture_script.dart';
 import '../utils/js_dialog_gate.dart';
+import 'download_service.dart';
 import 'tab_lifecycle_service.dart';
 
 /// The widgets that talk to the person for the host service. The browser
@@ -40,6 +44,13 @@ abstract interface class HostPresenter {
 
   /// A tab's page was rebuilt after its renderer was lost.
   void pageRecovered();
+
+  /// Tells the person how a download is going.
+  void showDownloadNotice(DownloadNotice notice, {String? fileName});
+
+  /// Asks whether the page may send its form again to get [fileName], the
+  /// only way to get a file that a form answered with. False when declined.
+  Future<bool> askResendForm({required String host, String? fileName});
 }
 
 /// Answers the engine's questions: JavaScript dialogs (through
@@ -72,8 +83,146 @@ class EngineHostService implements EngineHost {
   /// The tab whose page is full screen, if any.
   String? _fullscreenTab;
 
+  DownloadService? _downloadService;
+  DownloadsProvider? _downloads;
+  final Map<String, DownloadStatus> _noticed = <String, DownloadStatus>{};
+
+  /// The tab whose page is being asked for a blob or a form, for the call.
+  String? _downloadTab;
+
+  /// Connects downloads: the engine's download requests go to [service], and
+  /// the person is told when a download starts, is saved or fails.
+  void attachDownloads(DownloadService service, DownloadsProvider downloads) {
+    _downloads?.removeListener(_onDownloads);
+    _downloadService = service;
+    _downloads = downloads;
+    for (final DownloadItem item in downloads.value) {
+      _noticed[item.id] = item.status;
+    }
+    downloads.addListener(_onDownloads);
+  }
+
   /// Stops listening to the tabs.
-  void dispose() => _tabs.removeListener(_onTabs);
+  void dispose() {
+    _tabs.removeListener(_onTabs);
+    _downloads?.removeListener(_onDownloads);
+  }
+
+  /// Asks the page in the tab being served to send the blob at [url].
+  Future<void> requestBlobFromPage(Uri url, String? fileName) async {
+    final String? tab = _downloadTab;
+    if (tab != null) {
+      await _engine.evaluate(tab, blobFetchCall(url, fileName: fileName));
+    }
+  }
+
+  /// Asks the page in the tab being served to send its form again.
+  Future<void> resendFormFromPage(Uri url, String? fileName) async {
+    final String? tab = _downloadTab;
+    if (tab != null) {
+      await _engine.evaluate(tab, formResendCall(url, fileName: fileName));
+    }
+  }
+
+  /// Asks the person whether a form may be sent again.
+  Future<bool> confirmResend(DownloadSource source) async =>
+      await _presenter?.askResendForm(
+        host: source.url.host,
+        fileName: source.fileName,
+      ) ??
+      false;
+
+  @override
+  Future<void> downloadRequested(String tabId, DownloadOffer offer) async {
+    final DownloadService? service = _downloadService;
+    if (service == null) {
+      return;
+    }
+    Uri? referer;
+    for (final TabModel tab in _tabs.value.tabs) {
+      if (tab.id == tabId) {
+        referer = Uri.tryParse(tab.url);
+      }
+    }
+    final int? length = offer.contentLength;
+    _downloadTab = tabId;
+    try {
+      final DownloadItem? item = await service.download(
+        DownloadSource(
+          url: offer.url,
+          fileName: offer.suggestedFilename,
+          mimeType: offer.mimeType,
+          contentLength: length != null && length > 0 ? length : null,
+          userAgent: offer.userAgent,
+          referer: referer,
+        ),
+      );
+      if (item != null) {
+        _presenter?.showDownloadNotice(
+          DownloadNotice.started,
+          fileName: item.fileName,
+        );
+      }
+    } on DownloadException catch (error) {
+      _presenter?.showDownloadNotice(
+        error.failure == DownloadFailure.notSupported
+            ? DownloadNotice.notSupported
+            : DownloadNotice.failed,
+        fileName: offer.suggestedFilename,
+      );
+    } finally {
+      _downloadTab = null;
+    }
+  }
+
+  @override
+  Future<String> blobMessage(String tabId, Object? message) async {
+    final DownloadService? service = _downloadService;
+    if (service == null) {
+      return 'abort';
+    }
+    _downloadTab = tabId;
+    try {
+      if (message is Map && message['type'] == 'noresend') {
+        _presenter?.showDownloadNotice(DownloadNotice.resendFailed);
+      }
+      return await service.handleBlobMessage(message);
+    } finally {
+      _downloadTab = null;
+    }
+  }
+
+  /// Tells the person when a download is saved or fails.
+  void _onDownloads() {
+    final DownloadsProvider? downloads = _downloads;
+    if (downloads == null) {
+      return;
+    }
+    for (final DownloadItem item in downloads.value) {
+      final DownloadStatus? before = _noticed[item.id];
+      _noticed[item.id] = item.status;
+      if (before == item.status || _presenter == null) {
+        continue;
+      }
+      if (item.status == DownloadStatus.completed) {
+        _presenter?.showDownloadNotice(
+          DownloadNotice.saved,
+          fileName: item.fileName,
+        );
+      } else if (item.status == DownloadStatus.failed) {
+        _presenter?.showDownloadNotice(
+          item.failure == DownloadFailure.blobTooLarge ||
+                  item.failure == DownloadFailure.tooLarge
+              ? DownloadNotice.tooLarge
+              : DownloadNotice.failed,
+          fileName: item.fileName,
+        );
+      }
+    }
+    _noticed.removeWhere(
+      (String id, DownloadStatus status) => downloads.byId(id) == null,
+    );
+  }
 
   /// Full screen belongs to one showing tab: when that tab closes or another
   /// one is shown, the system bars come back.
