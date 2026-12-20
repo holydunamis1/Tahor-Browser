@@ -5,7 +5,6 @@ import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/download_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
-import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/providers/downloads_provider.dart';
 import 'package:tahorbrowser/core/providers/site_settings_provider.dart';
 import 'package:tahorbrowser/core/providers/tabs_provider.dart';
