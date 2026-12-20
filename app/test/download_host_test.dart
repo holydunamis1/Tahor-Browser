@@ -32,9 +32,11 @@ void main() {
   late FakeCookieStore cookies;
   late FakeFileStore files;
   int ids = 0;
+  int downloadIds = 0;
 
   setUp(() {
     ids = 0;
+    downloadIds = 0;
     engine = FakeBrowserEngine();
     downloadEngine = FakeDownloadEngine();
     cookies = FakeCookieStore();
@@ -76,7 +78,7 @@ void main() {
       requestBlob: host.requestBlobFromPage,
       confirmResend: host.confirmResend,
       requestResend: host.resendFormFromPage,
-      idGenerator: () => 'd${ids++}',
+      idGenerator: () => 'd${downloadIds++}',
     )..start();
     host.attachDownloads(service, downloads);
     tabs.handleEvent(PageStarted('t0', Uri.parse('https://shop.example/page')));

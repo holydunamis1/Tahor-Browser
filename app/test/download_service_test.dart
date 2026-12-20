@@ -47,7 +47,7 @@ void main() {
             ? null
             : (Uri url, String? name) async => resendRequests.add((url, name)),
         onResendFailed: () => resendFailures++,
-        clock: () => now,
+        clock: () => now.add(Duration(seconds: ids)),
         idGenerator: () => 'd${ids++}',
       );
 
