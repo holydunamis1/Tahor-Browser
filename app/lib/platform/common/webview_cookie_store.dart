@@ -5,7 +5,7 @@ import '../../core/contracts/cookie_store.dart';
 /// The cookies of the web views, read from the system's cookie store, for a
 /// download that the app makes on a page's behalf.
 class WebViewCookieStore implements CookieStore {
-  WebViewCookieStore({CookieManager? manager}) : _manager = manager;
+  WebViewCookieStore([this._manager]);
 
   CookieManager? _manager;
 

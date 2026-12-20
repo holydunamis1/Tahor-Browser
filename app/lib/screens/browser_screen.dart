@@ -145,7 +145,7 @@ class _BrowserScreenState extends State<BrowserScreen>
     if (!mounted) {
       return false;
     }
-    final JsDialogResult? answer = await js_dialog.showJsDialog(
+    final JsDialogResult answer = await js_dialog.showJsDialog(
       context: context,
       kind: JsDialogKind.confirm,
       host: host,
@@ -155,7 +155,7 @@ class _BrowserScreenState extends State<BrowserScreen>
       defaultValue: null,
       offerPrevent: false,
     );
-    return answer?.accepted ?? false;
+    return answer.accepted;
   }
 
   @override

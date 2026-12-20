@@ -13,8 +13,8 @@ import 'package:tahorbrowser/core/services/download_service.dart';
 import 'package:tahorbrowser/core/services/engine_host_service.dart';
 import 'package:tahorbrowser/core/services/site_settings_service.dart';
 import 'package:tahorbrowser/core/services/tab_lifecycle_service.dart';
+import 'package:tahorbrowser/core/storage/webview_state_store.dart';
 import 'package:tahorbrowser/core/services/thumbnail_cache.dart';
-import 'package:tahorbrowser/core/services/web_view_state_store.dart';
 import 'package:tahorbrowser/core/storage/persistence_guard.dart';
 
 import 'engine_host_service_test.dart' show FakePresenter;

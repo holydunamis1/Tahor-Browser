@@ -232,7 +232,7 @@ class BackgroundDownloaderEngine implements DownloadEngine {
   /// that needs the storage permission, which is asked for here; if it is not
   /// given the file stays in the app's folder, where it can still be opened.
   Future<String?> _moveToDownloads(DownloadTask task) async {
-    final String? version = await _downloader.platformVersion();
+    final String version = await _downloader.platformVersion();
     final int? api = int.tryParse(version);
     if (api != null && api < 29) {
       final PermissionType type = PermissionType.androidSharedStorage;
