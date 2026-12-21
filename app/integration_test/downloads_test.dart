@@ -80,7 +80,7 @@ void main() {
     server.posts.clear();
   });
 
-  DownloadItem? find(LiveApp app, bool Function(DownloadItem) test) {
+  DownloadItem? itemWhere(LiveApp app, bool Function(DownloadItem) test) {
     for (final DownloadItem item in app.deps.downloads.value) {
       if (test(item)) {
         return item;
@@ -278,7 +278,7 @@ void main() {
       await pumpUntil(
         tester,
         () =>
-            find(
+            itemWhere(
               app,
               (DownloadItem i) =>
                   i.tier == DownloadTier.blob &&
@@ -290,7 +290,7 @@ void main() {
             'the blob to be saved; list: '
             '${app.deps.downloads.value.map((i) => '${i.fileName}:${i.status.name}:${i.failure?.code}')}',
       );
-      final DownloadItem saved = find(
+      final DownloadItem saved = itemWhere(
         app,
         (DownloadItem i) => i.tier == DownloadTier.blob,
       )!;
@@ -349,7 +349,7 @@ void main() {
       await pumpUntil(
         tester,
         () =>
-            find(
+            itemWhere(
               app,
               (DownloadItem i) =>
                   i.fileName == 'report.csv' &&
@@ -369,7 +369,7 @@ void main() {
         reason: 'once by the page, once more after the yes',
       );
       expect(server.posts.last, contains('from=2026-01-01'));
-      final DownloadItem saved = find(
+      final DownloadItem saved = itemWhere(
         app,
         (DownloadItem i) => i.fileName == 'report.csv',
       )!;
