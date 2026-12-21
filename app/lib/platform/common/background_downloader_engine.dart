@@ -61,6 +61,11 @@ class BackgroundDownloaderEngine implements DownloadEngine {
   /// happened while the app was closed. Call once, before downloads start.
   @override
   Future<void> initialize() async {
+    // Once is enough: a second call (a test launching the app again) would
+    // listen twice and report everything twice.
+    if (_updates != null) {
+      return;
+    }
     _downloader.configureNotification(
       running: TaskNotification(text.running, text.body),
       complete: TaskNotification(text.complete, text.body),

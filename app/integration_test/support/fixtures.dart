@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -115,6 +116,31 @@ abstract final class Fixtures {
         'style="display:block;height:100vh;font-size:40px">open</a>',
   );
 
+  /// A page that is one block, filling the screen, which makes a blob of
+  /// [bytes] bytes and downloads it with a link, as a page does for "Export".
+  static String blobPage(int bytes) => page(
+    'Blob',
+    body:
+        '<div style="height:100vh;font-size:40px" onclick="(function(){'
+        'var n=$bytes;var a=new Uint8Array(n);'
+        'for(var i=0;i<n;i++){a[i]=(i*7)%251;}'
+        "var b=new Blob([a],{type:'application/octet-stream'});"
+        "var l=document.createElement('a');"
+        "l.href=URL.createObjectURL(b);l.download='made.bin';"
+        'document.body.appendChild(l);l.click();})()">save</div>',
+  );
+
+  /// A page that is one form button, filling the screen, which posts a form
+  /// to an address that answers with a file.
+  static final String formPage = page(
+    'Form',
+    body:
+        '<form method="post" action="/export.csv">'
+        '<input type="hidden" name="from" value="2026-01-01">'
+        '<button style="display:block;width:100%;height:100vh;font-size:40px">'
+        'Export</button></form>',
+  );
+
   /// A page with three of one word, for find in page.
   static final String wordsPage = page(
     'Words',
@@ -170,6 +196,9 @@ abstract final class Fixtures {
     '/behavior': behaviorPage,
     '/dialogs': dialogsPage,
     '/opener': openerPage,
+    '/blob-5mb': blobPage(5 * 1024 * 1024),
+    '/blob-25mb': blobPage(25 * 1024 * 1024),
+    '/form-page': formPage,
     '/script-open': scriptOpenPage,
     '/fullscreen': fullscreenPage,
     '/words': wordsPage,
@@ -198,6 +227,21 @@ class FixtureServer {
   /// address it checked (D-115).
   final List<String> heads = <String>[];
 
+  /// The headers of each request for a file under `/files/`.
+  final List<Map<String, String?>> fileRequests = <Map<String, String?>>[];
+
+  /// The `Range` header of each request for `/files/big.bin`.
+  final List<String?> rangeRequests = <String?>[];
+
+  /// The body of each POST to `/export.csv`.
+  final List<String> posts = <String>[];
+
+  /// Byte [i] of the files served under `/files/`.
+  static int byteAt(int i) => (i * 7) % 251;
+
+  static const int secretSize = 300 * 1024;
+  static const int bigSize = 3 * 1024 * 1024;
+
   static Future<FixtureServer> start() async {
     final HttpServer server = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
@@ -211,8 +255,93 @@ class FixtureServer {
   Uri uri(String path) =>
       Uri.parse('http://${_server.address.host}:${_server.port}$path');
 
+  Future<void> _serveFile(HttpRequest request) async {
+    final HttpResponse response = request.response;
+    final String path = request.uri.path;
+    fileRequests.add(<String, String?>{
+      'path': path,
+      'cookie': request.headers.value('cookie'),
+      'user-agent': request.headers.value('user-agent'),
+      'referer': request.headers.value('referer'),
+    });
+    try {
+      if (path == '/files/secret.bin') {
+        // Only for someone who is signed in.
+        if (!(request.headers.value('cookie') ?? '').contains('session=ok')) {
+          response.statusCode = HttpStatus.forbidden;
+          await response.close();
+          return;
+        }
+        response.headers
+          ..contentType = ContentType.binary
+          ..set('Content-Disposition', 'attachment; filename="secret.bin"');
+        response.add(<int>[for (int i = 0; i < secretSize; i++) byteAt(i)]);
+        await response.close();
+        return;
+      }
+      if (path == '/files/big.bin') {
+        // Served slowly, and from where the client asks to start.
+        final String? range = request.headers.value('range');
+        rangeRequests.add(range);
+        int start = 0;
+        final RegExpMatch? match = range == null
+            ? null
+            : RegExp(r'bytes=(\d+)-').firstMatch(range);
+        if (match != null) {
+          start = int.parse(match.group(1)!);
+          response.statusCode = HttpStatus.partialContent;
+          response.headers.set(
+            'Content-Range',
+            'bytes $start-${bigSize - 1}/$bigSize',
+          );
+        }
+        response.headers
+          ..set('Accept-Ranges', 'bytes')
+          ..set('ETag', '"big-1"')
+          ..set('Content-Disposition', 'attachment; filename="big.bin"')
+          ..contentType = ContentType.binary
+          ..contentLength = bigSize - start;
+        for (int offset = start; offset < bigSize; offset += 65536) {
+          final int end = offset + 65536 < bigSize ? offset + 65536 : bigSize;
+          response.add(<int>[for (int i = offset; i < end; i++) byteAt(i)]);
+          await response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+        }
+        await response.close();
+        return;
+      }
+      response.statusCode = HttpStatus.notFound;
+      await response.close();
+    } on Exception {
+      // The client stopped (a pause or a cancel); nothing more to send.
+    }
+  }
+
+  Future<void> _serveExport(HttpRequest request) async {
+    final HttpResponse response = request.response;
+    if (request.method != 'POST') {
+      response.statusCode = HttpStatus.methodNotAllowed;
+      await response.close();
+      return;
+    }
+    posts.add(await utf8.decoder.bind(request).join());
+    response.headers
+      ..contentType = ContentType('text', 'csv')
+      ..set('Content-Disposition', 'attachment; filename="report.csv"');
+    response.add(utf8.encode('a,b\n1,2\n'));
+    await response.close();
+  }
+
   void _handle(HttpRequest request) {
     final String path = request.uri.path;
+    if (path.startsWith('/files/')) {
+      unawaited(_serveFile(request));
+      return;
+    }
+    if (path == '/export.csv') {
+      unawaited(_serveExport(request));
+      return;
+    }
     (request.method == 'HEAD' ? heads : requested).add(path);
     final HttpResponse response = request.response;
     if (path.startsWith('/p/') && path.endsWith('.gif')) {
