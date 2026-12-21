@@ -275,21 +275,44 @@ void main() {
       app.deps.engineHost.attachPresenter(presenter);
       await load(tester, app.deps.tabs, path);
       await tester.tapAt(tester.getCenter(find.byType(InAppWebView).first));
-      await pumpUntil(
-        tester,
-        () =>
-            itemWhere(
-              app,
-              (DownloadItem i) =>
-                  i.tier == DownloadTier.blob &&
-                  i.status == DownloadStatus.completed,
-            ) !=
-            null,
-        timeout: const Duration(minutes: 3),
-        what: () =>
-            'the blob to be saved; list: '
-            '${app.deps.downloads.value.map((i) => '${i.fileName}:${i.status.name}:${i.failure?.code}')}',
-      );
+      try {
+        await pumpUntil(
+          tester,
+          () =>
+              itemWhere(
+                app,
+                (DownloadItem i) =>
+                    i.tier == DownloadTier.blob &&
+                    i.status == DownloadStatus.completed,
+              ) !=
+              null,
+          timeout: const Duration(seconds: 90),
+          what: 'the blob to be saved',
+        );
+      } on TestFailure {
+        // What the page and the app saw, so a failure explains itself.
+        final Object? page = await app.deps.engine.evaluate(
+          app.deps.tabs.activeTab.id,
+          'JSON.stringify({script: !!window.__tahorBlobCapture, '
+          'handler: typeof (window.flutter_inappwebview && '
+          'window.flutter_inappwebview.callHandler), '
+          'clickPatched: String(HTMLAnchorElement.prototype.click).length, '
+          'activation: navigator.userActivation ? '
+          '[navigator.userActivation.isActive, '
+          'navigator.userActivation.hasBeenActive] : null})',
+        );
+        // ignore: avoid_print
+        print('error: blob-diag page=$page');
+        for (final DownloadItem i in app.deps.downloads.value) {
+          // ignore: avoid_print
+          print(
+            'error: blob-diag item ${i.fileName} ${i.status.name} ${i.tier.name} ${i.failure?.code}',
+          );
+        }
+        // ignore: avoid_print
+        print('error: blob-diag notices ${presenter.notices}');
+        rethrow;
+      }
       final DownloadItem saved = itemWhere(
         app,
         (DownloadItem i) => i.tier == DownloadTier.blob,
@@ -329,6 +352,38 @@ void main() {
     WidgetTester tester,
   ) async {
     await blobTest(tester, '/blob-5mb', 5 * 1024 * 1024);
+  });
+
+  testWidgets('a blob the page is asked for by address is saved', (
+    WidgetTester tester,
+  ) async {
+    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    try {
+      await load(tester, app.deps.tabs, '/a');
+      // No click: the app asks the page to send a blob, as it does when the
+      // web view reports a blob address.
+      await app.deps.engine.evaluate(
+        app.deps.tabs.activeTab.id,
+        "window.__tahorBlobFetch(URL.createObjectURL(new Blob(['hello'], "
+        "{type: 'text/plain'})), 'hi.txt');",
+      );
+      await pumpUntil(
+        tester,
+        () => app.deps.downloads.value.any(
+          (DownloadItem i) =>
+              i.fileName == 'hi.txt' && i.status == DownloadStatus.completed,
+        ),
+        what: () =>
+            'hi.txt to be saved; list ${app.deps.downloads.value.map((i) => '${i.fileName}:${i.status.name}:${i.failure?.code}')}',
+      );
+      final DownloadItem saved = itemWhere(
+        app,
+        (DownloadItem i) => i.fileName == 'hi.txt',
+      )!;
+      expect(await File(saved.savedPath!).readAsString(), 'hello');
+    } finally {
+      await app.shutDown(tester);
+    }
   });
 
   testWidgets('a blob of 25 MB, over the old limit, is saved whole', (
