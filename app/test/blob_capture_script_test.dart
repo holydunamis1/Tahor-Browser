@@ -31,6 +31,8 @@ void main() {
       contains('HTMLAnchorElement.prototype.dispatchEvent'),
     );
     expect(blobCaptureScript, contains('navigator.userActivation'));
+    expect(blobCaptureScript, contains('var TOUCH_WINDOW_MS = 30000;'));
+    expect(blobCaptureScript, contains('event.isTrusted'));
   });
 
   test('it remembers forms and can send one again', () {

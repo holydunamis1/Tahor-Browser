@@ -293,7 +293,9 @@ void main() {
         // What the page and the app saw, so a failure explains itself.
         final Object? page = await app.deps.engine.evaluate(
           app.deps.tabs.activeTab.id,
-          'JSON.stringify({script: !!window.__tahorBlobCapture, '
+          'JSON.stringify({stage: window.__stage, errs: window.__errs, '
+          'activeAtClick: window.__active, '
+          'script: !!window.__tahorBlobCapture, '
           'handler: typeof (window.flutter_inappwebview && '
           'window.flutter_inappwebview.callHandler), '
           'clickPatched: String(HTMLAnchorElement.prototype.click).length, '

@@ -121,13 +121,22 @@ abstract final class Fixtures {
   static String blobPage(int bytes) => page(
     'Blob',
     body:
+        // The stage and any error are kept so a failing test can say how far
+        // the page got.
+        '<script>window.__stage="loaded";window.__errs=[];'
+        'window.addEventListener("error",function(e){'
+        'window.__errs.push(String(e.message));});</script>'
         '<div style="height:100vh;font-size:40px" onclick="(function(){'
+        'window.__stage="clicked";'
         'var n=$bytes;var a=new Uint8Array(n);'
         'for(var i=0;i<n;i++){a[i]=(i*7)%251;}'
+        'window.__stage="built";'
         "var b=new Blob([a],{type:'application/octet-stream'});"
         "var l=document.createElement('a');"
         "l.href=URL.createObjectURL(b);l.download='made.bin';"
-        'document.body.appendChild(l);l.click();})()">save</div>',
+        'document.body.appendChild(l);'
+        'window.__active=navigator.userActivation.isActive;'
+        'l.click();window.__stage="done";})()">save</div>',
   );
 
   /// A page that is one form button, filling the screen, which posts a form

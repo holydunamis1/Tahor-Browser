@@ -15,8 +15,8 @@ const String blobHandlerName = 'tahorBlob';
 /// * catches a click on a link to a blob or data address, and the same click
 ///   made by script (`a.click()`, or `dispatchEvent` on a link that is not in
 ///   the page, as FileSaver does), and cancels the navigation;
-/// * ignores a click made by script when the person has not just touched the
-///   page, so a page cannot fill the phone with files unasked;
+/// * ignores a click made by script when the person has not touched the page
+///   in the last 30 seconds, so a page cannot fill the phone with files unasked;
 /// * reads the blob, and sends `start` with its size, then the file in base64
 ///   pieces of [AppConstants.blobChunkBytes], then `end`. It waits for the
 ///   app's answer to each message and stops when it is not `ok`, which is how
@@ -60,6 +60,7 @@ const String _template = r'''
   var CEILING = __CEILING__;
   var CHUNK = __CHUNK__;
   var RESEND_WINDOW_MS = 120000;
+  var TOUCH_WINDOW_MS = 30000;
 
   // The last forms this page sent by POST, kept in this page's memory only:
   // the fields never go to the app, only the address they were sent to.
@@ -98,9 +99,20 @@ const String _template = r'''
     return scheme === 'blob:' || scheme === 'data:';
   }
 
+  // When the person last touched the page. The browser's own "active" state
+  // lasts five seconds, which is shorter than an export that fetches its data
+  // first, so the script keeps its own, longer, count.
+  var lastTouch = 0;
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      if (event.isTrusted) { lastTouch = Date.now(); }
+    }, true);
+  });
+
   function touched() {
     var activation = navigator.userActivation;
-    return !activation || activation.isActive;
+    return (activation && activation.isActive) ||
+        Date.now() - lastTouch < TOUCH_WINDOW_MS;
   }
 
   // Sends a blob to the app: its size first, so the app can refuse it before
