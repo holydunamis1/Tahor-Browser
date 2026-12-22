@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import '../core/app_scope.dart';
 import '../core/constants/spacing.dart';
 import '../core/models/download_item.dart';
-import '../core/theme/theme_builder.dart';
 import '../l10n/l10n_extensions.dart';
 import '../widgets/browser/download_sheet.dart';
 import '../widgets/core/app_scaffold.dart';
@@ -114,7 +113,6 @@ class _DownloadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
     final l10n = context.l10n;
-    final theme = AppTheme.of(context);
     final bool saved =
         item.status == DownloadStatus.completed && item.savedPath != null;
     return Column(
