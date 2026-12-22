@@ -80,6 +80,19 @@ void main() {
     server.posts.clear();
   });
 
+  /// The app, started with no downloads listed: the list is stored, so what an
+  /// earlier test left would otherwise be taken for this test's own.
+  Future<LiveApp> launch(WidgetTester tester) async {
+    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    for (final DownloadItem item in List<DownloadItem>.of(
+      app.deps.downloads.value,
+    )) {
+      await app.deps.downloadService.delete(item.id);
+    }
+    expect(app.deps.downloads.value, isEmpty);
+    return app;
+  }
+
   DownloadItem? itemWhere(LiveApp app, bool Function(DownloadItem) test) {
     for (final DownloadItem item in app.deps.downloads.value) {
       if (test(item)) {
@@ -109,7 +122,7 @@ void main() {
   testWidgets('a download behind a sign-in is saved with the cookies', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       final Uri url = server.uri('/files/secret.bin');
       await CookieManager.instance().setCookie(
@@ -146,7 +159,7 @@ void main() {
   testWidgets('the same download without the cookie fails as an HTTP error', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/secret.bin')),
@@ -167,7 +180,7 @@ void main() {
   testWidgets('a missing file fails, and can be asked for again', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/missing.bin')),
@@ -192,7 +205,7 @@ void main() {
   testWidgets('a download pauses, resumes where it stopped, and finishes', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/big.bin')),
@@ -236,7 +249,7 @@ void main() {
   testWidgets('a download that is canceled is listed as canceled', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/big.bin')),
@@ -269,7 +282,7 @@ void main() {
   }
 
   Future<void> blobTest(WidgetTester tester, String path, int size) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     final DownloadPresenter presenter = DownloadPresenter();
     try {
       app.deps.engineHost.attachPresenter(presenter);
@@ -282,7 +295,7 @@ void main() {
               itemWhere(
                 app,
                 (DownloadItem i) =>
-                    i.tier == DownloadTier.blob &&
+                    i.fileName == 'made.bin' &&
                     i.status == DownloadStatus.completed,
               ) !=
               null,
@@ -317,9 +330,9 @@ void main() {
       }
       final DownloadItem saved = itemWhere(
         app,
-        (DownloadItem i) => i.tier == DownloadTier.blob,
+        (DownloadItem i) => i.fileName == 'made.bin',
       )!;
-      expect(saved.fileName, 'made.bin');
+      expect(saved.tier, DownloadTier.blob);
       expect(saved.totalBytes, size);
       final File file = File(saved.savedPath!);
       expect(await file.length(), size);
@@ -359,7 +372,7 @@ void main() {
   testWidgets('a blob the page is asked for by address is saved', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     try {
       await load(tester, app.deps.tabs, '/a');
       // No click: the app asks the page to send a blob, as it does when the
@@ -397,7 +410,7 @@ void main() {
   testWidgets('a file a form answers with is saved after a yes', (
     WidgetTester tester,
   ) async {
-    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    final LiveApp app = await launch(tester);
     final DownloadPresenter presenter = DownloadPresenter();
     try {
       app.deps.engineHost.attachPresenter(presenter);

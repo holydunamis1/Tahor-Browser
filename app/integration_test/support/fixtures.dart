@@ -133,7 +133,7 @@ abstract final class Fixtures {
         "window.__stage='built';"
         "var b=new Blob([a],{type:'application/octet-stream'});"
         "var l=document.createElement('a');"
-        "l.href=URL.createObjectURL(b);l.download='made.bin';"
+        "l.href=window.URL.createObjectURL(b);l.download='made.bin';"
         'document.body.appendChild(l);'
         'window.__active=navigator.userActivation.isActive;'
         "l.click();window.__stage='done';})()\">save</div>",
