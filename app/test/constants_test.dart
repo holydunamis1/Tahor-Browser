@@ -116,7 +116,7 @@ void main() {
 
   group('app constants', () {
     test('the blob ceiling is 20 MB', () {
-      expect(AppConstants.blobCeilingBytes, 20 * 1024 * 1024);
+      expect(AppConstants.blobCeilingBytes, 512 * 1024 * 1024);
     });
 
     test('the default engine exists in the list', () {

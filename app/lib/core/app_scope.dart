@@ -19,7 +19,9 @@ import 'services/engine_host_service.dart';
 import 'services/pdf_fetch_service.dart';
 import 'contracts/browser_engine.dart';
 import 'contracts/default_browser.dart';
+import 'providers/downloads_provider.dart';
 import 'providers/find_provider.dart';
+import 'services/download_service.dart';
 import 'services/incoming_link_service.dart';
 import 'services/session_restore_service.dart';
 import 'services/url_policy_service.dart';
@@ -53,6 +55,8 @@ class AppDependencies {
     required this.engineHost,
     required this.engine,
     required this.find,
+    required this.downloads,
+    required this.downloadService,
     required this.incomingLinks,
     required this.defaultBrowser,
     required this.permissions,
@@ -88,6 +92,12 @@ class AppDependencies {
   /// Find in page.
   final FindProvider find;
 
+  /// The downloads, listed and stored.
+  final DownloadsProvider downloads;
+
+  /// Starts, pauses, resumes, cancels and retries downloads.
+  final DownloadService downloadService;
+
   /// Opens the links other apps send to this one.
   final IncomingLinkService incomingLinks;
 
@@ -100,6 +110,8 @@ class AppDependencies {
   /// Stops the background work. Called when the app goes away.
   void dispose() {
     find.dispose();
+    downloadService.dispose();
+    downloads.dispose();
     incomingLinks.dispose();
     sessionRestore.dispose();
     tabLifecycle.dispose();

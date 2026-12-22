@@ -182,6 +182,8 @@ ANDROID_PERMISSIONS = {
     "android.permission.MODIFY_AUDIO_SETTINGS",
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WRITE_EXTERNAL_STORAGE",
 }
 # Hardware that those permissions imply, which must never be required.
 OPTIONAL_FEATURES = {

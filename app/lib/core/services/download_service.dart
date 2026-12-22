@@ -69,6 +69,10 @@ class DownloadService {
     required this.isIos,
     this._userAgent,
     this._requestBlob,
+    this._confirmResend,
+    this._requestResend,
+    this._onResendFailed,
+    this._ensureNotifications,
     DateTime Function()? clock,
     this._idGenerator,
   }) : _clock = clock ?? DateTime.now;
@@ -86,8 +90,35 @@ class DownloadService {
   /// Asks the page to send the blob at an address (the script's
   /// `__tahorBlobFetch`); null where the engine cannot.
   final Future<void> Function(Uri url, String? fileName)? _requestBlob;
+
+  /// Asks the person whether a form may be sent again to get its file. Null
+  /// where nothing can ask, which makes a file from a form unsupported.
+  final Future<bool> Function(DownloadSource source)? _confirmResend;
+
+  /// Asks the page to send the form again and send the answer as a blob (the
+  /// script's `__tahorResendForm`).
+  final Future<void> Function(Uri url, String? fileName)? _requestResend;
+
+  /// Told when the page could not send the form again.
+  final void Function()? _onResendFailed;
+
+  /// Asks to show notifications, which a background download's progress uses.
+  /// Called before the first background download of a run; the answer does
+  /// not stop the download.
+  final Future<void> Function()? _ensureNotifications;
+  bool _notificationsAsked = false;
   final DateTime Function() _clock;
   final String Function()? _idGenerator;
+
+  /// The addresses forms were recently sent to by POST, newest last, as the
+  /// page script reported them. A download that comes from one of these has
+  /// no address that can be asked for again.
+  final List<(String, DateTime)> _forms = <(String, DateTime)>[];
+
+  /// How long a form is remembered; the script forgets it at the same time.
+  static const Duration formMemory = Duration(minutes: 2);
+
+  static const int _maxForms = 8;
 
   /// The folder, in the app's own storage, of files this service writes.
   static const String namespace = 'downloads';
@@ -106,8 +137,11 @@ class DownloadService {
     onResult: _onBlobResult,
   );
 
-  /// Starts listening to the engine. Call once.
+  /// Starts listening to the engine and deletes what an earlier run left
+  /// half-received. Call once.
   void start() {
+    unawaited(_deleteLeftovers());
+    unawaited(_reconcile());
     _subscriptions
       ..add(_engine.statuses.listen(_onStatus))
       ..add(
@@ -117,6 +151,63 @@ class DownloadService {
         ),
       );
   }
+
+  /// A background download that is listed as going on but that the engine no
+  /// longer has (its records were lost) is marked failed instead of being
+  /// left to run forever.
+  Future<void> _reconcile() async {
+    try {
+      for (final DownloadItem item in List<DownloadItem>.of(_downloads.value)) {
+        if (item.tier == DownloadTier.background &&
+            item.isActive &&
+            !await _engine.knows(item.id)) {
+          await _fail(item, DownloadFailure.interrupted);
+        }
+      }
+    } on Exception {
+      // Left as they were; the engine's reports will correct them.
+    }
+  }
+
+  Future<void> _deleteLeftovers() async {
+    try {
+      for (final FileEntry entry in await _files.list(namespace)) {
+        if (BlobHandler.isPartKey(entry.key)) {
+          await _files.delete(namespace, entry.key);
+        }
+      }
+    } on Exception {
+      // Leftovers stay until the next start.
+    }
+  }
+
+  /// Whether the address is one a form was recently sent to by POST.
+  bool wasFormPost(Uri url) {
+    final String target = _withoutFragment(url);
+    final DateTime now = _clock();
+    return _forms.any(
+      ((String, DateTime) form) =>
+          form.$1 == target && now.difference(form.$2) <= formMemory,
+    );
+  }
+
+  void _noteForm(String action) {
+    final Uri? uri = Uri.tryParse(action);
+    if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+      return;
+    }
+    _forms
+      ..removeWhere(
+        ((String, DateTime) form) => _clock().difference(form.$2) > formMemory,
+      )
+      ..add((_withoutFragment(uri), _clock()));
+    while (_forms.length > _maxForms) {
+      _forms.removeAt(0);
+    }
+  }
+
+  static String _withoutFragment(Uri url) =>
+      url.hasFragment ? url.replace(fragment: '').toString() : url.toString();
 
   /// Which path an address takes. Throws [DownloadException] with
   /// [DownloadFailure.notSupported] for what cannot be downloaded.
@@ -157,6 +248,9 @@ class DownloadService {
   /// address the entry appears when the page starts sending it, so this
   /// returns null.
   Future<DownloadItem?> download(DownloadSource source) async {
+    if (wasFormPost(source.url)) {
+      return _downloadFromForm(source);
+    }
     final DownloadTier tier = tierFor(
       source.url,
       isIos: isIos,
@@ -201,11 +295,32 @@ class DownloadService {
       referer: item.referer,
     );
     if (tier == DownloadTier.background) {
+      await _askForNotifications();
       await _startBackground(item, headers);
     } else {
       unawaited(_runForeground(item, headers));
     }
     return item;
+  }
+
+  /// A file a form answered with. The web view gives the app only the address,
+  /// not the method or the fields, so asking for it again would not get the
+  /// file. With the person's yes the page sends its form again and passes the
+  /// answer on as a blob. Null: nothing is listed until that answer arrives.
+  Future<DownloadItem?> _downloadFromForm(DownloadSource source) async {
+    final Future<bool> Function(DownloadSource)? confirm = _confirmResend;
+    final Future<void> Function(Uri, String?)? resend = _requestResend;
+    if (confirm == null || resend == null) {
+      throw const DownloadException(
+        DownloadFailure.notSupported,
+        detail: 'a file from a form cannot be asked for again here',
+      );
+    }
+    if (!await confirm(source)) {
+      return null;
+    }
+    await resend(source.url, source.fileName);
+    return null;
   }
 
   /// Pauses a download whose server allows it.
@@ -243,7 +358,7 @@ class DownloadService {
       case DownloadTier.foreground:
         _cancelled.add(id);
       case DownloadTier.blob:
-        _blobs.cancel(_scriptId(id));
+        await _blobs.cancel(_scriptId(id));
     }
     await _downloads.put(
       item.copyWith(status: DownloadStatus.canceled, failure: null),
@@ -298,7 +413,22 @@ class DownloadService {
 
   /// Handles a message from the page script that sends blobs and answers it
   /// (`ok` or `abort`).
-  Future<String> handleBlobMessage(Object? message) => _blobs.handle(message);
+  Future<String> handleBlobMessage(Object? message) async {
+    if (message is Map) {
+      switch (message['type']) {
+        case 'form':
+          final Object? action = message['action'];
+          if (action is String) {
+            _noteForm(action);
+          }
+          return 'ok';
+        case 'noresend':
+          _onResendFailed?.call();
+          return 'ok';
+      }
+    }
+    return _blobs.handle(message);
+  }
 
   void dispose() {
     for (final StreamSubscription<Object?> subscription in _subscriptions) {
@@ -308,6 +438,19 @@ class DownloadService {
   }
 
   // ---- The background path.
+
+  Future<void> _askForNotifications() async {
+    final Future<void> Function()? ask = _ensureNotifications;
+    if (ask == null || _notificationsAsked) {
+      return;
+    }
+    _notificationsAsked = true;
+    try {
+      await ask();
+    } on Exception {
+      // Without notifications the download still runs.
+    }
+  }
 
   Future<void> _startBackground(
     DownloadItem item,

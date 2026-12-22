@@ -27,4 +27,11 @@ abstract interface class Permissions {
 
   /// Opens the app's page in the system settings.
   Future<bool> openSettings();
+
+  /// Whether the app may show notifications (Android 13 and later, and
+  /// iPhone, ask for this). Downloads show their progress in one.
+  Future<bool> notificationsGranted();
+
+  /// Asks to show notifications. True when it is granted, now or already.
+  Future<bool> requestNotifications();
 }

@@ -11,6 +11,7 @@ import '../core/constants/app_constants.dart';
 import '../core/error/error_taxonomy.dart';
 import '../core/models/app_settings.dart';
 import '../core/error/global_error_handler.dart';
+import '../core/providers/downloads_provider.dart';
 import '../core/providers/find_provider.dart';
 import '../core/providers/adblock_provider.dart';
 import '../core/providers/feature_flags_provider.dart';
@@ -24,6 +25,7 @@ import '../core/services/adblock_engine_binding.dart';
 import '../core/services/engine_host_service.dart';
 import '../core/services/pdf_fetch_service.dart';
 import '../core/services/site_behavior_binding.dart';
+import '../core/services/download_service.dart';
 import '../core/services/incoming_link_service.dart';
 import '../core/services/session_restore_service.dart';
 import '../core/services/settings_service.dart';
@@ -151,6 +153,28 @@ Future<AppDependencies> bootstrap({
     lifecycle: lifecycle,
   );
   services.engine.setHost(engineHost);
+  // Downloads: the list from the database, the engine that carries them out,
+  // and the service that sends each one down the right path. The engine host
+  // hands it what the web views report and what the person is asked.
+  final DownloadsProvider downloads = DownloadsProvider(
+    services.localDatabase,
+    guard,
+  );
+  await downloads.load();
+  await services.downloadEngine.initialize();
+  final DownloadService downloadService = DownloadService(
+    engine: services.downloadEngine,
+    cookies: services.cookieStore,
+    http: services.httpClient,
+    files: services.fileStore,
+    downloads: downloads,
+    isIos: PlatformInfo.current().isIOS,
+    requestBlob: engineHost.requestBlobFromPage,
+    confirmResend: engineHost.confirmResend,
+    requestResend: engineHost.resendFormFromPage,
+    ensureNotifications: services.permissions.requestNotifications,
+  )..start();
+  engineHost.attachDownloads(downloadService, downloads);
   final FindProvider find = FindProvider(engine: services.engine, tabs: tabs);
   final SessionRestoreService sessionRestore = SessionRestoreService(
     tabs: tabs,
@@ -194,6 +218,8 @@ Future<AppDependencies> bootstrap({
     engineHost: engineHost,
     engine: services.engine,
     find: find,
+    downloads: downloads,
+    downloadService: downloadService,
     incomingLinks: incomingLinks,
     defaultBrowser: services.defaultBrowser,
     permissions: services.permissions,

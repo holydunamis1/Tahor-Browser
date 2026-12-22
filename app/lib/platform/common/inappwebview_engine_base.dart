@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -12,6 +13,7 @@ import '../../core/models/js_dialog.dart';
 import '../../core/models/site_setting.dart';
 import '../../core/scripts/scroll_capture_script.dart';
 import '../../core/theme/theme_builder.dart';
+import '../../core/scripts/blob_capture_script.dart';
 import '../../core/utils/url_utils.dart';
 
 /// The error a failed page load becomes.
@@ -344,6 +346,9 @@ abstract class InAppWebViewEngineBase implements BrowserEngine {
       // Without this the web view takes the whole app down when its renderer
       // is lost; with it the engine is told and the tab is rebuilt.
       useOnRenderProcessGone: true,
+      // A file the web view cannot show is reported to the app, which saves
+      // it (see `DownloadService`); without this it is silently dropped.
+      useOnDownloadStart: true,
     );
     if (applyContentRules && _blockers.isNotEmpty) {
       settings.contentBlockers = _blockers;
@@ -964,6 +969,45 @@ class _WebTabState extends State<_WebTab> {
     }
   }
 
+  /// A message from the page script that sends blobs. Only the main frame is
+  /// answered; anything else is told to stop.
+  Future<String> _onBlobMessage(JavaScriptHandlerFunctionData data) async {
+    if (!data.isMainFrame || data.args.isEmpty) {
+      return 'abort';
+    }
+    return await widget.engine._host?.blobMessage(_tabId, data.args.first) ??
+        'abort';
+  }
+
+  /// The web view cannot show a file: pass it to the app to save.
+  Future<void> _onDownloadStarting(
+    InAppWebViewController controller,
+    DownloadStartRequest request,
+  ) async {
+    String? agent = request.userAgent;
+    if (agent == null) {
+      // iPhone does not say; the page does.
+      try {
+        agent = await controller.evaluateJavascript(
+          source: 'navigator.userAgent',
+        ) as String?;
+      } on Exception {
+        agent = null;
+      }
+    }
+    final int size = request.contentLength;
+    await widget.engine._host?.downloadRequested(
+      _tabId,
+      DownloadOffer(
+        url: request.url.uriValue,
+        userAgent: agent,
+        mimeType: request.mimeType,
+        contentLength: size > 0 ? size : null,
+        suggestedFilename: request.suggestedFilename,
+      ),
+    );
+  }
+
   /// The last real page (not the blank one a window starts as) reported as
   /// started, and whether a real page has been reported as finished.
   String? _startedUrl;
@@ -1077,10 +1121,31 @@ class _WebTabState extends State<_WebTab> {
       initialSettings: widget.engine.settingsFor(widget.config),
       pullToRefreshController: _pull,
       findInteractionController: _finder,
+      // Catches blob and data links and forms that answer with a file. Main
+      // frame only: an embedded frame has no business saving files.
+      initialUserScripts: UnmodifiableListView<UserScript>(<UserScript>[
+        UserScript(
+          source: blobCaptureScript,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
+      ]),
+      onDownloadStarting:
+          (
+            InAppWebViewController controller,
+            DownloadStartRequest request,
+          ) async {
+            await _onDownloadStarting(controller, request);
+            return null;
+          },
       onWebViewCreated: (InAppWebViewController controller) {
         _controller = controller;
         widget.engine._controllers[_tabId] = controller;
         widget.engine._finders[_tabId] = _finder;
+        controller.addJavaScriptHandler(
+          handlerName: blobHandlerName,
+          callback: _onBlobMessage,
+        );
         if (saved != null) {
           unawaited(_restoreSavedState(controller, saved));
         }

@@ -62,6 +62,10 @@ void main() {
 
   const String id = 'b1abc2def';
 
+  /// What the folder holds, final files and part files alike.
+  Map<String, Uint8List> stored() =>
+      files.data['downloads'] ?? <String, Uint8List>{};
+
   test('pieces are put together and saved under the key', () async {
     expect(await handler.handle(start(id)), 'ok');
     expect(await handler.handle(chunk(id, 0, <int>[1, 2, 3])), 'ok');
@@ -93,7 +97,7 @@ void main() {
       reason: 'the entry is made so it can show why',
     );
     expect(await handler.handle(chunk(id, 0, <int>[1])), 'abort');
-    expect(files.data['downloads'], isNull);
+    expect(stored(), isEmpty);
   });
 
   test('a blob at the ceiling is accepted', () async {
@@ -107,7 +111,7 @@ void main() {
     expect(await handler.handle(start(id, size: 3)), 'ok');
     expect(await handler.handle(chunk(id, 0, <int>[1, 2, 3, 4])), 'abort');
     expect(results.single.failure, DownloadFailure.blobTooLarge);
-    expect(files.data['downloads'], isNull);
+    expect(stored(), isEmpty);
   });
 
   test('fewer than was announced is a failure at the end', () async {
@@ -115,7 +119,7 @@ void main() {
     await handler.handle(chunk(id, 0, <int>[1, 2, 3]));
     expect(await handler.handle(end(id)), 'abort');
     expect(results.single.failure, DownloadFailure.interrupted);
-    expect(files.data['downloads'], isNull);
+    expect(stored(), isEmpty);
   });
 
   test('a piece out of order stops the blob', () async {
@@ -230,14 +234,75 @@ void main() {
   test('a file that cannot be written is a storage failure', () async {
     files.writeError = const StorageError.writeFailed(detail: 'full');
     await handler.handle(start(id, size: 1));
-    await handler.handle(chunk(id, 0, <int>[1]));
-    expect(await handler.handle(end(id)), 'abort');
+    expect(await handler.handle(chunk(id, 0, <int>[1])), 'abort');
     expect(results.single.failure, DownloadFailure.storage);
+    expect(await handler.handle(end(id)), 'abort');
+  });
+
+  test('pieces go to a part file as they arrive, not into memory', () async {
+    await handler.handle(start(id, size: 6));
+    await handler.handle(chunk(id, 0, <int>[1, 2, 3]));
+    expect(stored().keys, <String>['$id.part']);
+    expect(stored()['$id.part'], <int>[1, 2, 3]);
+    await handler.handle(chunk(id, 1, <int>[4, 5, 6]));
+    expect(stored()['$id.part'], <int>[1, 2, 3, 4, 5, 6]);
+    expect(stored().containsKey('key-$id'), isFalse);
+    await handler.handle(end(id));
+    expect(stored().keys, <String>['key-$id'], reason: 'renamed, part gone');
+    expect(BlobHandler.isPartKey(BlobHandler.partKeyFor(id)), isTrue);
+    expect(BlobHandler.isPartKey('key-$id'), isFalse);
+  });
+
+  test('a blob that stops short leaves no file behind', () async {
+    await handler.handle(start(id, size: 6));
+    await handler.handle(chunk(id, 0, <int>[1, 2, 3]));
+    expect(await handler.handle(end(id)), 'abort');
+    expect(stored(), isEmpty);
+  });
+
+  test('a piece over the announced size deletes what was written', () async {
+    await handler.handle(start(id, size: 4));
+    await handler.handle(chunk(id, 0, <int>[1, 2, 3]));
+    expect(await handler.handle(chunk(id, 1, <int>[4, 5])), 'abort');
+    expect(results.single.failure, DownloadFailure.blobTooLarge);
+    expect(stored(), isEmpty);
+  });
+
+  test('the script reporting an error deletes what was written', () async {
+    await handler.handle(start(id, size: 6));
+    await handler.handle(chunk(id, 0, <int>[1, 2, 3]));
+    await handler.handle(<String, Object?>{'type': 'error', 'id': id});
+    expect(stored(), isEmpty);
+  });
+
+  test('a dropped oldest blob deletes its part file', () async {
+    handler = make(maxSessions: 1);
+    await handler.handle(start('b1aaaaaaa', size: 2));
+    await handler.handle(chunk('b1aaaaaaa', 0, <int>[1]));
+    await handler.handle(start('b2aaaaaaa', size: 2));
+    await Future<void>.delayed(Duration.zero);
+    expect(stored(), isEmpty);
+  });
+
+  test('a large blob is written piece by piece', () async {
+    handler = make(ceiling: 5000);
+    const int size = 4000;
+    await handler.handle(start(id, size: size));
+    for (int i = 0; i < 40; i++) {
+      expect(
+        await handler.handle(chunk(id, i, List<int>.filled(100, i))),
+        'ok',
+      );
+    }
+    expect(await handler.handle(end(id)), 'ok');
+    expect(stored()['key-$id'], hasLength(size));
+    expect(stored()['key-$id']!.sublist(100, 102), <int>[1, 1]);
+    expect(results.single.sizeBytes, size);
   });
 
   test('cancel stops the blob quietly', () async {
     await handler.handle(start(id));
-    handler.cancel(id);
+    await handler.cancel(id);
     expect(await handler.handle(chunk(id, 0, <int>[1])), 'abort');
     expect(results, isEmpty);
   });
@@ -248,7 +313,7 @@ void main() {
       onStart: (BlobStart s) => 'k',
       onResult: results.add,
     );
-    expect(real.ceilingBytes, 20 * 1024 * 1024);
+    expect(real.ceilingBytes, 512 * 1024 * 1024);
     expect(Uint8List(0), isEmpty);
   });
 }

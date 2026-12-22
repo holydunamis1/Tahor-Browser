@@ -10,6 +10,13 @@ workflows:
       flutter: 3.47.7 # keep equal to tool/flutter_version.txt
       xcode: latest
       cocoapods: default
+      vars:
+        # The downloader's Photo Library permission code would need
+        # NSPhotoLibraryUsageDescription in Info.plist, a key Apple rejects in an
+        # app with the default-browser entitlement. Downloads are never added to
+        # the Photo Library, so that code is left out of the build.
+        BYPASS_PERMISSION_IOSADDTOPHOTOLIBRARY: "1"
+        BYPASS_PERMISSION_IOSCHANGEPHOTOLIBRARY: "1"
     scripts:
       - name: Resolve dependencies
         script: cd app && flutter pub get

@@ -1,6 +1,8 @@
 import '../core/contracts/app_info.dart';
 import '../core/contracts/browser_engine.dart';
+import '../core/contracts/cookie_store.dart';
 import '../core/contracts/default_browser.dart';
+import '../core/contracts/download_engine.dart';
 import '../core/contracts/external_launcher.dart';
 import '../core/contracts/file_store.dart';
 import '../core/contracts/http_client.dart';
@@ -15,8 +17,10 @@ import 'android/android_browser_engine.dart';
 import 'android/android_default_browser.dart';
 import 'android/android_external_launcher.dart';
 import 'common/http_client_adapter.dart';
+import 'common/background_downloader_engine.dart';
 import 'common/io_file_store.dart';
 import 'common/method_channel_incoming_links.dart';
+import 'common/webview_cookie_store.dart';
 import 'common/fullscreen_adapter.dart';
 import 'common/package_info_app_info.dart';
 import 'common/pdfrx_pdf_renderer.dart';
@@ -46,6 +50,8 @@ class PlatformServices {
     required this.pdfRenderer,
     required this.incomingLinks,
     required this.defaultBrowser,
+    required this.downloadEngine,
+    required this.cookieStore,
   });
 
   final BrowserEngine engine;
@@ -61,6 +67,8 @@ class PlatformServices {
   final PdfRenderer pdfRenderer;
   final IncomingLinks incomingLinks;
   final DefaultBrowser defaultBrowser;
+  final DownloadEngine downloadEngine;
+  final CookieStore cookieStore;
 }
 
 /// Builds the platform services. Used by the app's start-up code only.
@@ -87,6 +95,8 @@ Future<PlatformServices> createPlatformServices(PlatformInfo info) async {
     permissions: const PermissionHandlerPermissions(),
     fullscreen: SystemChromeFullscreen(),
     pdfRenderer: const PdfrxPdfRenderer(),
+    downloadEngine: BackgroundDownloaderEngine(isAndroid: info.isAndroid),
+    cookieStore: WebViewCookieStore(),
     incomingLinks: MethodChannelIncomingLinks(),
     defaultBrowser: info.isAndroid
         ? AndroidDefaultBrowser()

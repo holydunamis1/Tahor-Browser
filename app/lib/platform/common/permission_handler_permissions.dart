@@ -26,6 +26,16 @@ class PermissionHandlerPermissions implements Permissions {
 
   @override
   Future<bool> openSettings() => openAppSettings();
+
+  @override
+  Future<bool> notificationsGranted() async =>
+      osStatusFor(await Permission.notification.status) ==
+      OsPermissionStatus.granted;
+
+  @override
+  Future<bool> requestNotifications() async =>
+      osStatusFor(await Permission.notification.request()) ==
+      OsPermissionStatus.granted;
 }
 
 /// The contract's status for the plugin's.

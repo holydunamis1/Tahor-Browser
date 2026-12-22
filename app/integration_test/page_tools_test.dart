@@ -40,6 +40,19 @@ class HoldPresenter implements HostPresenter {
 
   @override
   void pageRecovered() {}
+
+  final List<(DownloadNotice, String?)> notices = <(DownloadNotice, String?)>[];
+
+  @override
+  void showDownloadNotice(DownloadNotice notice, {String? fileName}) =>
+      notices.add((notice, fileName));
+
+  /// What the person answers when asked whether a form may be sent again.
+  bool resendAnswer = true;
+
+  @override
+  Future<bool> askResendForm({required String host, String? fileName}) async =>
+      resendAnswer;
 }
 
 /// Find in page, the back/forward list and long press, on a real web view.

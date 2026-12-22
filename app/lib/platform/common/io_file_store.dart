@@ -60,6 +60,37 @@ class IoFileStore implements FileStore {
   }
 
   @override
+  Future<void> append(String namespace, String key, Uint8List bytes) async {
+    final File target = await _file(namespace, key);
+    try {
+      await target.parent.create(recursive: true);
+      await target.writeAsBytes(bytes, mode: FileMode.append);
+    } on FileSystemException catch (error) {
+      throw error.osError?.errorCode == _noSpaceLeft
+          ? const StorageError.full()
+          : StorageError.writeFailed(
+              detail: '$namespace/$key: ${error.message}',
+            );
+    }
+  }
+
+  @override
+  Future<bool> rename(String namespace, String from, String to) async {
+    final File source = await _file(namespace, from);
+    final File target = await _file(namespace, to);
+    try {
+      await source.rename(target.path);
+      return true;
+    } on PathNotFoundException {
+      return false;
+    } on FileSystemException catch (error) {
+      throw StorageError.writeFailed(
+        detail: '$namespace/$from: ${error.message}',
+      );
+    }
+  }
+
+  @override
   Future<Uint8List?> read(String namespace, String key) async {
     final File file = await _file(namespace, key);
     try {

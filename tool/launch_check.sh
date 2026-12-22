@@ -75,6 +75,39 @@ snap 09-settings-scrolled
 adb shell input keyevent 4 || true
 sleep 1
 
+# ---- What the finished app declares, after the plugins' manifests are merged.
+# The allowlist in tool/ci_checks.sh reads only our own manifest; this is the
+# list a store reviewer and a person installing the app see.
+AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+if [ -n "$AAPT" ]; then
+  echo "--- merged permissions:"
+  "$AAPT" dump permissions "$apk" 2>&1 | grep -E "uses-permission" | sed 's/^/MERGED-PERMISSION: /' || true
+  # The permissions the finished app may declare: ours (tool/ci_checks.sh) and
+  # what each plugin adds for a feature the blueprint plans. A new one fails
+  # the check, so a plugin cannot add a permission unnoticed.
+  expected_merged=" android.permission.INTERNET android.permission.CAMERA \
+android.permission.RECORD_AUDIO android.permission.MODIFY_AUDIO_SETTINGS \
+android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION \
+android.permission.POST_NOTIFICATIONS android.permission.WRITE_EXTERNAL_STORAGE \
+android.permission.USE_BIOMETRIC android.permission.USE_FINGERPRINT \
+android.permission.ACCESS_NETWORK_STATE android.permission.WAKE_LOCK \
+android.permission.FOREGROUND_SERVICE com.google.android.gms.permission.AD_ID \
+android.permission.ACCESS_ADSERVICES_AD_ID android.permission.ACCESS_ADSERVICES_ATTRIBUTION \
+android.permission.ACCESS_ADSERVICES_TOPICS com.android.vending.BILLING \
+com.zdmgold.tahorbrowser.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION "
+  for permission in $("$AAPT" dump permissions "$apk" 2>/dev/null \
+      | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p"); do
+    case "$expected_merged" in
+      *" $permission "*) ;;
+      *) echo "MERGED-PERMISSION FAIL: $permission is not on the reviewed list"; merged_failed=1 ;;
+    esac
+  done
+  echo "--- merged foreground service types:"
+  "$AAPT" dump xmltree "$apk" AndroidManifest.xml 2>&1 | grep -E "foregroundServiceType" | sed 's/^/MERGED-FGS: /' || true
+else
+  echo "MERGED-PERMISSION: aapt not found, merged manifest not listed"
+fi
+
 # ---- Links from other apps, through the real Android intent path (B22a).
 # Whether the system lists this app for web links.
 adb shell pm query-activities --brief -a android.intent.action.VIEW \
@@ -123,6 +156,10 @@ adb shell cmd uimode night no || true
 echo "SCREENSHOTS: $(ls shots | wc -l) taken at ${W}x${H}"
 
 adb logcat -d -b crash 2>&1 | tail -60 > crash.log
+if [ "${merged_failed:-0}" = 1 ]; then
+  echo "LAUNCH-CHECK FAIL: the app declares a permission that is not on the reviewed list"
+  exit 1
+fi
 if [ "${intent_failed:-0}" = 1 ]; then
   echo "LAUNCH-CHECK FAIL: a link from another app was not handled (see INTENT-CHECK lines)"
   exit 1

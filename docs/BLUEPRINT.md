@@ -891,6 +891,8 @@ Modified: `AndroidManifest.xml` (`POST_NOTIFICATIONS` for download notifications
 
 Run: branch `batch/b24`, commit `b24: downloader engine and cookies`.
 
+**As built:** see D-138 (blob ceiling 512 MiB written to disk, form resend, the touch window, merged-permission check). The emulator tests are `integration_test/downloads_test.dart`.
+
 ### B25. Download interface and verification
 
 - `app/lib/widgets/browser/download_sheet.dart`. Contains: confirmation on download start (name, size, Save, Cancel) turning into progress with Pause and Resume.

@@ -932,5 +932,62 @@
   "feedbackDefaultBrowserFailed": "Could not open the default browser settings",
   "@feedbackDefaultBrowserFailed": {
     "description": "Shown when the system screen for the default browser could not be opened."
+  },
+  "downloadThisFile": "this file",
+  "@downloadThisFile": {
+    "description": "What a download is called when it has no name."
+  },
+  "downloadStarted": "Downloading {name}",
+  "@downloadStarted": {
+    "description": "Shown when a download starts.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadSaved": "Saved {name}",
+  "@downloadSaved": {
+    "description": "Shown when a download is saved.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadNotSupported": "This can't be downloaded here",
+  "@downloadNotSupported": {
+    "description": "Shown for a download that cannot be saved."
+  },
+  "downloadTooLarge": "{name} is too large to save",
+  "@downloadTooLarge": {
+    "description": "Shown when a file is over the size limit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadResendFailed": "Couldn't get that file",
+  "@downloadResendFailed": {
+    "description": "Shown when a form could not be sent again for its file."
+  },
+  "downloadFailed": "Couldn't download {name}",
+  "@downloadFailed": {
+    "description": "Shown when a download fails.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadResendMessage": "To save {name}, the page has to send its form again. Send it again?",
+  "@downloadResendMessage": {
+    "description": "Question asked before a form is sent again to get a file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

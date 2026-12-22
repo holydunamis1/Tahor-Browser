@@ -42,6 +42,7 @@ class TestApp {
     FakeIncomingLinks? links,
     FakeDefaultBrowser? defaultBrowser,
   }) async {
+    final FakeDownloadEngine downloadEngine = FakeDownloadEngine();
     final FakeIncomingLinks incoming = links ?? FakeIncomingLinks();
     final FakeDefaultBrowser browserChoice =
         defaultBrowser ?? FakeDefaultBrowser();
@@ -71,6 +72,8 @@ class TestApp {
           pdfRenderer: FakePdfRenderer(),
           incomingLinks: incoming,
           defaultBrowser: browserChoice,
+          downloadEngine: downloadEngine,
+          cookieStore: FakeCookieStore(),
         ),
       ),
     ))!;
