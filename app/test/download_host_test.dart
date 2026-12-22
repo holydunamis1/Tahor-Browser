@@ -5,6 +5,7 @@ import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/download_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
+import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/providers/downloads_provider.dart';
 import 'package:tahorbrowser/core/providers/site_settings_provider.dart';
 import 'package:tahorbrowser/core/providers/tabs_provider.dart';
@@ -77,6 +78,7 @@ void main() {
       userAgent: () => 'DefaultAgent/1',
       requestBlob: host.requestBlobFromPage,
       confirmResend: host.confirmResend,
+      confirm: host.confirmDownload,
       requestResend: host.resendFormFromPage,
       idGenerator: () => 'd${downloadIds++}',
     )..start();
@@ -121,8 +123,88 @@ void main() {
         'User-Agent': 'WebViewAgent/2',
         'Referer': 'https://shop.example/page',
       });
-      expect(presenter.notices.single, (DownloadNotice.started, 'a.zip'));
+      expect(presenter.downloadPrompts.single.fileName, 'a.zip');
+      expect(presenter.downloadPrompts.single.sizeBytes, 900);
+      expect(presenter.downloadPrompts.single.host, 'files.example');
+      expect(presenter.progressShown, <String>['d0']);
       expect(downloads.value.single.totalBytes, 900);
+    },
+  );
+
+  test('saying no starts nothing', () async {
+    presenter.saveAnswer = false;
+    await host.downloadRequested('t0', offer('https://files.example/a.zip'));
+    expect(downloadEngine.started, isEmpty);
+    expect(downloads.value, isEmpty);
+    expect(presenter.progressShown, isEmpty);
+  });
+
+  test('a blob is asked about before any of it is taken', () async {
+    Future<String> start() => host.blobMessage('t0', <String, Object?>{
+      'type': 'start',
+      'id': 'abcdef1',
+      'name': 'export.csv',
+      'mime': 'text/csv',
+      'size': 4,
+    });
+    presenter.saveAnswer = false;
+    expect(await start(), 'abort');
+    expect(downloads.value, isEmpty);
+    presenter.saveAnswer = true;
+    expect(await start(), 'ok');
+    expect(presenter.downloadPrompts.last.fileName, 'export.csv');
+    expect(presenter.downloadPrompts.last.host, isNull);
+    expect(downloads.value.single.status, DownloadStatus.running);
+  });
+
+  test(
+    'a finished blob is moved to shared storage and renamed to match',
+    () async {
+      downloadEngine.publishTo = '/storage/emulated/0/Download/x (1).bin';
+      await host.blobMessage('t0', <String, Object?>{
+        'type': 'start',
+        'id': 'abcdef2',
+        'name': 'x.bin',
+        'size': 2,
+      });
+      await host.blobMessage('t0', <String, Object?>{
+        'type': 'chunk',
+        'id': 'abcdef2',
+        'index': 0,
+        'data': base64Encode(<int>[1, 2]),
+      });
+      await host.blobMessage('t0', <String, Object?>{
+        'type': 'end',
+        'id': 'abcdef2',
+      });
+      await settle();
+      await settle();
+      final DownloadItem item = downloads.value.single;
+      expect(downloadEngine.published.single.$2, 'x.bin');
+      expect(item.savedPath, '/storage/emulated/0/Download/x (1).bin');
+      expect(item.fileName, 'x (1).bin');
+
+      await service.delete(item.id);
+      expect(downloadEngine.deletedFiles, isEmpty, reason: 'list only');
+    },
+  );
+
+  test(
+    'the file goes too when that is chosen, and a failure is told',
+    () async {
+      await host.downloadRequested('t0', offer('https://f.example/a.zip'));
+      downloadEngine.report(
+        const EngineStatus(
+          'd0',
+          EngineState.completed,
+          savedPath: '/storage/emulated/0/Download/a.zip',
+        ),
+      );
+      await settle();
+      await settle();
+      downloadEngine.canDeleteFile = false;
+      expect(await service.delete('d0', deleteFile: true), isFalse);
+      expect(downloadEngine.deletedFiles, hasLength(1));
     },
   );
 

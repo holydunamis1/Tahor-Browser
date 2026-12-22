@@ -21,4 +21,17 @@ class SharePlusShare implements Share {
       // Sharing is best effort: a closed or unavailable sheet is not an error.
     }
   }
+
+  @override
+  Future<void> shareFile(String path, {String? mimeType}) async {
+    try {
+      await _share(
+        plus.ShareParams(
+          files: <plus.XFile>[plus.XFile(path, mimeType: mimeType)],
+        ),
+      );
+    } on Exception {
+      // As for a link: nothing to say when the sheet cannot be shown.
+    }
+  }
 }

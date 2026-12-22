@@ -5,6 +5,7 @@ import 'package:tahorbrowser/core/constants/app_constants.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/contracts/permissions.dart';
+import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/models/js_dialog.dart';
 import 'package:tahorbrowser/core/models/permission_decision.dart';
 import 'package:tahorbrowser/core/models/site_setting.dart';
@@ -22,6 +23,19 @@ import 'support/fakes.dart';
 
 /// Answers what the screen would ask the person.
 class FakePresenter implements HostPresenter {
+  final List<DownloadPrompt> downloadPrompts = <DownloadPrompt>[];
+  final List<String> progressShown = <String>[];
+  bool saveAnswer = true;
+
+  @override
+  Future<bool> askDownload(DownloadPrompt prompt) async {
+    downloadPrompts.add(prompt);
+    return saveAnswer;
+  }
+
+  @override
+  void showDownloadProgress(String id) => progressShown.add(id);
+
   final List<String> shown = <String>[];
   final List<bool> offered = <bool>[];
   JsDialogResult? dialogAnswer = const JsDialogResult(accepted: true);

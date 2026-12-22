@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../core/app_scope.dart';
+import '../core/models/download_item.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
 import '../core/contracts/browser_engine.dart';
@@ -18,6 +19,7 @@ import '../l10n/l10n_extensions.dart';
 import '../widgets/browser/address_bar.dart';
 import '../widgets/browser/back_forward_sheet.dart';
 import '../widgets/browser/browser_menu_sheet.dart';
+import '../widgets/browser/download_sheet.dart';
 import '../widgets/browser/browser_nav_bar.dart';
 import '../widgets/browser/find_bar.dart';
 import '../widgets/browser/image_long_press_menu.dart';
@@ -141,6 +143,23 @@ class _BrowserScreenState extends State<BrowserScreen>
   }
 
   @override
+  Future<bool> askDownload(DownloadPrompt prompt) async {
+    if (!mounted) {
+      return false;
+    }
+    return showDownloadConfirm(context: context, prompt: prompt);
+  }
+
+  @override
+  void showDownloadProgress(String id) {
+    final AppDependencies? deps = _deps;
+    if (!mounted || deps == null) {
+      return;
+    }
+    unawaited(showDownloadProgressSheet(context: context, deps: deps, id: id));
+  }
+
+  @override
   Future<bool> askResendForm({required String host, String? fileName}) async {
     if (!mounted) {
       return false;
@@ -179,6 +198,17 @@ class _BrowserScreenState extends State<BrowserScreen>
           final Uri? uri = Uri.tryParse(url);
           if (uri != null) {
             unawaited(deps.share.shareUrl(uri));
+          }
+        },
+        onSaveImage: (String url) {
+          final Uri? uri = Uri.tryParse(url);
+          if (uri != null) {
+            unawaited(
+              deps.engineHost.downloadRequested(
+                target.tabId,
+                DownloadOffer(url: uri),
+              ),
+            );
           }
         },
       ),
@@ -319,6 +349,15 @@ class _BrowserScreenState extends State<BrowserScreen>
           group: MenuGroup.tabs,
           onSelected: deps.tabs.reopenClosedTab,
         ),
+      MenuAction(
+        id: 'downloads',
+        label: l10n.menuDownloads,
+        glyph: AppIcons.download,
+        group: MenuGroup.library,
+        onSelected: () => unawaited(
+          Navigator.of(context).pushNamed<void>(RouteNames.downloads),
+        ),
+      ),
       MenuAction(
         id: 'settings',
         label: l10n.menuSettings,

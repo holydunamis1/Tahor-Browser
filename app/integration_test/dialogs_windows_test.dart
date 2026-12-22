@@ -1,6 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/models/js_dialog.dart';
 import 'package:tahorbrowser/core/models/permission_decision.dart';
@@ -15,6 +16,12 @@ import 'support/test_app.dart';
 /// Answers the web view's dialogs without a person, so the whole path from the
 /// page to the engine to the host and back runs on a real web view.
 class ScriptedPresenter implements HostPresenter {
+  @override
+  Future<bool> askDownload(DownloadPrompt prompt) async => true;
+
+  @override
+  void showDownloadProgress(String id) {}
+
   JsDialogResult? answer = const JsDialogResult(accepted: true);
   String promptText = 'Ada';
   final List<String> dialogs = <String>[];

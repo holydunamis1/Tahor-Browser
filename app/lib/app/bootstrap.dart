@@ -171,6 +171,7 @@ Future<AppDependencies> bootstrap({
     isIos: PlatformInfo.current().isIOS,
     requestBlob: engineHost.requestBlobFromPage,
     confirmResend: engineHost.confirmResend,
+    confirm: engineHost.confirmDownload,
     requestResend: engineHost.resendFormFromPage,
     ensureNotifications: services.permissions.requestNotifications,
   )..start();

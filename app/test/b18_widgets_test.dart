@@ -362,7 +362,7 @@ void main() {
   });
 
   group('image menu', () {
-    testWidgets('has the four rows, and each runs its action and closes', (
+    testWidgets('has its five rows, and each runs its action and closes', (
       WidgetTester tester,
     ) async {
       final BuildContext context = await mount(tester);
@@ -374,6 +374,7 @@ void main() {
         onOpenInNewTab: (_) => seen.add('tab'),
         onCopyLink: (_) => seen.add('copy'),
         onShare: (_) => seen.add('share'),
+        onSaveImage: (_) => seen.add('save'),
       );
 
       for (final (String label, String id) in <(String, String)>[
@@ -381,6 +382,7 @@ void main() {
         ('Open in new tab', 'tab'),
         ('Copy image link', 'copy'),
         ('Share', 'share'),
+        ('Save image', 'save'),
       ]) {
         unawaited(open());
         await tester.pumpAndSettle();
@@ -390,7 +392,7 @@ void main() {
         expect(seen.last, id);
         expect(find.text(label), findsNothing);
       }
-      expect(seen, <String>['open', 'tab', 'copy', 'share']);
+      expect(seen, <String>['open', 'tab', 'copy', 'share', 'save']);
     });
   });
 

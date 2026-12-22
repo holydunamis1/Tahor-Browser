@@ -51,6 +51,12 @@ abstract interface class HostPresenter {
   /// Asks whether the page may send its form again to get [fileName], the
   /// only way to get a file that a form answered with. False when declined.
   Future<bool> askResendForm({required String host, String? fileName});
+
+  /// Asks whether to save a file. False means no.
+  Future<bool> askDownload(DownloadPrompt prompt);
+
+  /// Shows how the download with [id], just started, is coming along.
+  void showDownloadProgress(String id);
 }
 
 /// Answers the engine's questions: JavaScript dialogs (through
@@ -87,8 +93,9 @@ class EngineHostService implements EngineHost {
   DownloadsProvider? _downloads;
   final Map<String, DownloadStatus> _noticed = <String, DownloadStatus>{};
 
-  /// The tab whose page is being asked for a blob or a form, for the call.
-  String? _downloadTab;
+  /// Which tab asked for each address being downloaded, so that the page to
+  /// read a blob or resend a form is still known after a question.
+  final Map<String, String> _downloadTabs = <String, String>{};
 
   /// Connects downloads: the engine's download requests go to [service], and
   /// the person is told when a download starts, is saved or fails.
@@ -110,7 +117,7 @@ class EngineHostService implements EngineHost {
 
   /// Asks the page in the tab being served to send the blob at [url].
   Future<void> requestBlobFromPage(Uri url, String? fileName) async {
-    final String? tab = _downloadTab;
+    final String? tab = _downloadTabs[url.toString()];
     if (tab != null) {
       await _engine.evaluate(tab, blobFetchCall(url, fileName: fileName));
     }
@@ -118,7 +125,7 @@ class EngineHostService implements EngineHost {
 
   /// Asks the page in the tab being served to send its form again.
   Future<void> resendFormFromPage(Uri url, String? fileName) async {
-    final String? tab = _downloadTab;
+    final String? tab = _downloadTabs[url.toString()];
     if (tab != null) {
       await _engine.evaluate(tab, formResendCall(url, fileName: fileName));
     }
@@ -131,6 +138,10 @@ class EngineHostService implements EngineHost {
         fileName: source.fileName,
       ) ??
       false;
+
+  /// Asks the person whether to save a file; no when nobody can be asked.
+  Future<bool> confirmDownload(DownloadPrompt prompt) async =>
+      await _presenter?.askDownload(prompt) ?? false;
 
   @override
   Future<void> downloadRequested(String tabId, DownloadOffer offer) async {
@@ -145,7 +156,7 @@ class EngineHostService implements EngineHost {
       }
     }
     final int? length = offer.contentLength;
-    _downloadTab = tabId;
+    _downloadTabs[offer.url.toString()] = tabId;
     try {
       final DownloadItem? item = await service.download(
         DownloadSource(
@@ -158,10 +169,7 @@ class EngineHostService implements EngineHost {
         ),
       );
       if (item != null) {
-        _presenter?.showDownloadNotice(
-          DownloadNotice.started,
-          fileName: item.fileName,
-        );
+        _presenter?.showDownloadProgress(item.id);
       }
     } on DownloadException catch (error) {
       _presenter?.showDownloadNotice(
@@ -171,7 +179,7 @@ class EngineHostService implements EngineHost {
         fileName: offer.suggestedFilename,
       );
     } finally {
-      _downloadTab = null;
+      _downloadTabs.remove(offer.url.toString());
     }
   }
 
@@ -181,15 +189,10 @@ class EngineHostService implements EngineHost {
     if (service == null) {
       return 'abort';
     }
-    _downloadTab = tabId;
-    try {
-      if (message is Map && message['type'] == 'noresend') {
-        _presenter?.showDownloadNotice(DownloadNotice.resendFailed);
-      }
-      return await service.handleBlobMessage(message);
-    } finally {
-      _downloadTab = null;
+    if (message is Map && message['type'] == 'noresend') {
+      _presenter?.showDownloadNotice(DownloadNotice.resendFailed);
     }
+    return service.handleBlobMessage(message);
   }
 
   /// Tells the person when a download is saved or fails.
