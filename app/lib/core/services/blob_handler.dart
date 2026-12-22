@@ -70,7 +70,7 @@ class BlobHandler {
 
   /// Called when a blob is announced, before any of it is received. It says
   /// what key the file is to be saved under, or null to refuse the blob.
-  final String? Function(BlobStart start) onStart;
+  final FutureOr<String?> Function(BlobStart start) onStart;
 
   /// Called once for each blob, when it is saved or refused.
   final void Function(BlobResult result) onResult;
@@ -82,6 +82,9 @@ class BlobHandler {
   final int maxSessions;
 
   final Map<String, _Session> _sessions = <String, _Session>{};
+
+  /// Ids announced and waiting for [onStart] to answer.
+  final Set<String> _starting = <String>{};
 
   static final RegExp _validId = RegExp(r'^[A-Za-z0-9_-]{6,40}$');
 
@@ -125,7 +128,7 @@ class BlobHandler {
   }
 
   Future<String> _start(String id, Map<Object?, Object?> message) async {
-    if (_sessions.containsKey(id)) {
+    if (_sessions.containsKey(id) || _starting.contains(id)) {
       return 'abort';
     }
     final Object? size = message['size'];
@@ -146,7 +149,13 @@ class BlobHandler {
       unawaited(_discard(oldest));
       onResult(BlobResult.failed(oldest, DownloadFailure.interrupted));
     }
-    final String? key = onStart(start);
+    _starting.add(id);
+    final String? key;
+    try {
+      key = await onStart(start);
+    } finally {
+      _starting.remove(id);
+    }
     if (key == null) {
       return 'abort';
     }

@@ -4,6 +4,7 @@ import '../core/constants/route_names.dart';
 import '../screens/about_screen.dart';
 import '../screens/adblock_settings_screen.dart';
 import '../screens/browser_screen.dart';
+import '../screens/downloads_screen.dart';
 import '../screens/pdf_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/site_settings_screen.dart';
@@ -36,6 +37,11 @@ abstract final class AppRoutes {
         return AppPageRoute<void>(
           settings: settings,
           builder: (BuildContext context) => const SiteSettingsScreen(),
+        );
+      case RouteNames.downloads:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const DownloadsScreen(),
         );
       case RouteNames.about:
         return AppPageRoute<void>(

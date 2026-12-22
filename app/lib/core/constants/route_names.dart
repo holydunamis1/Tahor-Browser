@@ -9,4 +9,5 @@ abstract final class RouteNames {
   static const String about = '/about';
   static const String licences = '/licences';
   static const String pdf = '/pdf';
+  static const String downloads = '/downloads';
 }

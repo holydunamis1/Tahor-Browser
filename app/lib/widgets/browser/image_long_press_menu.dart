@@ -9,7 +9,7 @@ import '../icons/semantic_icons.dart';
 
 /// What a long press on a link or an image offers. A linked image shows the
 /// link rows and then the image rows. Each action is given the address it is
-/// about. B25 adds Save image.
+/// about.
 Future<void> showLongPressMenu({
   required BuildContext context,
   String? linkUrl,
@@ -18,6 +18,7 @@ Future<void> showLongPressMenu({
   required ValueChanged<String> onOpenInNewTab,
   required ValueChanged<String> onCopyLink,
   required ValueChanged<String> onShare,
+  required ValueChanged<String> onSaveImage,
 }) {
   assert(linkUrl != null || imageUrl != null);
   return showPremiumBottomSheet<void>(
@@ -61,6 +62,7 @@ Future<void> showLongPressMenu({
               row(l10n.imageMenuNewTab, AppIcons.add, onOpenInNewTab, imageUrl),
               row(l10n.imageMenuCopy, AppIcons.copy, onCopyLink, imageUrl),
               row(l10n.imageMenuShare, AppIcons.share, onShare, imageUrl),
+              row(l10n.imageMenuSave, AppIcons.download, onSaveImage, imageUrl),
             ],
             const SizedBox(height: Spacing.s),
           ],

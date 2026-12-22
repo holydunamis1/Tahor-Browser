@@ -82,6 +82,20 @@ class DownloadException implements Exception {
   String toString() => 'DownloadException(${failure.code})';
 }
 
+/// What the person is asked before a download starts.
+@immutable
+class DownloadPrompt {
+  const DownloadPrompt({required this.fileName, this.sizeBytes, this.host});
+
+  final String fileName;
+
+  /// Null when the server has not said.
+  final int? sizeBytes;
+
+  /// The site it comes from; null for a file the page made itself.
+  final String? host;
+}
+
 /// Bytes received so far, for a progress bar.
 @immutable
 class DownloadProgress {
@@ -170,6 +184,10 @@ class DownloadItem {
       tier == DownloadTier.background && status == DownloadStatus.paused;
 
   bool get canCancel => isActive;
+
+  /// Whether the file is where other apps can see it (Android's shared
+  /// storage), so it outlives its entry in the list.
+  bool get isInSharedStorage => savedPath?.startsWith('/storage/') ?? false;
 
   /// A blob has no address to ask again; anything else can be asked again.
   bool get canRetry =>

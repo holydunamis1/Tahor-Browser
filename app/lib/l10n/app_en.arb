@@ -989,5 +989,139 @@
         "type": "String"
       }
     }
+  },
+  "menuDownloads": "Downloads",
+  "@menuDownloads": {
+    "description": "Browser menu item that opens the downloads list."
+  },
+  "downloadsTitle": "Downloads",
+  "@downloadsTitle": {
+    "description": "Title of the downloads screen."
+  },
+  "downloadsEmptyTitle": "No downloads yet",
+  "@downloadsEmptyTitle": {
+    "description": "Downloads screen with nothing to list."
+  },
+  "downloadsEmptyBody": "Files you save from the web appear here.",
+  "@downloadsEmptyBody": {
+    "description": "Under the empty downloads title."
+  },
+  "downloadConfirmTitle": "Download this file?",
+  "@downloadConfirmTitle": {
+    "description": "Title of the question before a download."
+  },
+  "downloadSave": "Save",
+  "@downloadSave": {
+    "description": "Button that starts a download."
+  },
+  "downloadSizeUnknown": "Size unknown",
+  "@downloadSizeUnknown": {
+    "description": "Shown when the server does not say how large a file is."
+  },
+  "downloadStatusQueued": "Waiting",
+  "@downloadStatusQueued": {
+    "description": "Status of a download that has not started."
+  },
+  "downloadStatusRunning": "Downloading",
+  "@downloadStatusRunning": {
+    "description": "Status of a running download."
+  },
+  "downloadStatusPaused": "Paused",
+  "@downloadStatusPaused": {
+    "description": "Status of a paused download."
+  },
+  "downloadStatusCompleted": "Saved",
+  "@downloadStatusCompleted": {
+    "description": "Status of a finished download."
+  },
+  "downloadStatusFailed": "Failed",
+  "@downloadStatusFailed": {
+    "description": "Status of a failed download."
+  },
+  "downloadStatusCanceled": "Canceled",
+  "@downloadStatusCanceled": {
+    "description": "Status of a canceled download."
+  },
+  "downloadProgressOf": "{received} of {total}",
+  "@downloadProgressOf": {
+    "description": "Bytes downloaded out of the total.",
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadPause": "Pause",
+  "@downloadPause": {
+    "description": "Button."
+  },
+  "downloadResume": "Resume",
+  "@downloadResume": {
+    "description": "Button."
+  },
+  "downloadRetry": "Retry",
+  "@downloadRetry": {
+    "description": "Button."
+  },
+  "downloadOpen": "Open",
+  "@downloadOpen": {
+    "description": "Button that opens a saved file."
+  },
+  "downloadShare": "Share",
+  "@downloadShare": {
+    "description": "Button that shares a saved file."
+  },
+  "downloadRemove": "Delete",
+  "@downloadRemove": {
+    "description": "Button that removes a download."
+  },
+  "downloadHide": "Hide",
+  "@downloadHide": {
+    "description": "Button that closes the progress sheet; the download carries on."
+  },
+  "downloadRemoveTitle": "Delete download?",
+  "@downloadRemoveTitle": {
+    "description": "Title of the delete question."
+  },
+  "downloadRemoveSharedBody": "{name} is also in your Downloads folder.",
+  "@downloadRemoveSharedBody": {
+    "description": "Delete question for a file other apps can see.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRemoveOwnBody": "{name} will be deleted.",
+  "@downloadRemoveOwnBody": {
+    "description": "Delete question for a file only the app holds.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRemoveFromList": "Remove from list only",
+  "@downloadRemoveFromList": {
+    "description": "Keeps the file, drops the entry."
+  },
+  "downloadDeleteFile": "Delete the file too",
+  "@downloadDeleteFile": {
+    "description": "Deletes the file and the entry."
+  },
+  "downloadDeleteFailed": "Couldn't delete the file",
+  "@downloadDeleteFailed": {
+    "description": "Shown when a file could not be deleted."
+  },
+  "downloadCannotOpen": "Couldn't open this file",
+  "@downloadCannotOpen": {
+    "description": "Shown when no app can open a file or it is gone."
+  },
+  "imageMenuSave": "Save image",
+  "@imageMenuSave": {
+    "description": "Long press menu item on an image."
   }
 }

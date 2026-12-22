@@ -237,6 +237,13 @@ class BackgroundDownloaderEngine implements DownloadEngine {
   /// that needs the storage permission, which is asked for here; if it is not
   /// given the file stays in the app's folder, where it can still be opened.
   Future<String?> _moveToDownloads(DownloadTask task) async {
+    if (!await _mayUseSharedStorage()) {
+      return null;
+    }
+    return _downloader.moveToSharedStorage(task, SharedStorage.downloads);
+  }
+
+  Future<bool> _mayUseSharedStorage() async {
     final String version = await _downloader.platformVersion();
     final int? api = int.tryParse(version);
     if (api != null && api < 29) {
@@ -245,10 +252,59 @@ class BackgroundDownloaderEngine implements DownloadEngine {
               PermissionStatus.granted &&
           await _downloader.permissions.request(type) !=
               PermissionStatus.granted) {
-        return null;
+        return false;
       }
     }
-    return _downloader.moveToSharedStorage(task, SharedStorage.downloads);
+    return true;
+  }
+
+  @override
+  Future<String?> publish(
+    String path, {
+    required String fileName,
+    String? mimeType,
+  }) async {
+    if (!isAndroid) {
+      return null;
+    }
+    try {
+      final File source = File(path);
+      // The file is stored under a key of its own; it is moved out under the
+      // name the person saw.
+      final Directory staging = await Directory('${source.parent.path}/publish')
+          .create(recursive: true);
+      final File staged = await source.rename('${staging.path}/$fileName');
+      String? moved;
+      try {
+        if (await _mayUseSharedStorage()) {
+          moved = await _downloader.moveFileToSharedStorage(
+            staged.path,
+            SharedStorage.downloads,
+            mimeType: mimeType,
+          );
+        }
+      } finally {
+        if (moved == null && await staged.exists()) {
+          await staged.rename(path);
+        }
+      }
+      return moved;
+    } on Exception {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> deleteFile(String path) async {
+    try {
+      final File file = File(path);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      return true;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   Future<void> dispose() async {

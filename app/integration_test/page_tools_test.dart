@@ -1,6 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:tahorbrowser/core/models/download_item.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/contracts/engine_host.dart';
 import 'package:tahorbrowser/core/models/js_dialog.dart';
@@ -15,6 +16,12 @@ import 'support/test_app.dart';
 
 /// Records what a long press reported.
 class HoldPresenter implements HostPresenter {
+  @override
+  Future<bool> askDownload(DownloadPrompt prompt) async => true;
+
+  @override
+  void showDownloadProgress(String id) {}
+
   final List<LongPressTarget> held = <LongPressTarget>[];
 
   @override

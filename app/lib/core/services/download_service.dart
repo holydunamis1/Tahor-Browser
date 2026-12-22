@@ -71,6 +71,7 @@ class DownloadService {
     this._requestBlob,
     this._confirmResend,
     this._requestResend,
+    this._confirm,
     this._onResendFailed,
     this._ensureNotifications,
     DateTime Function()? clock,
@@ -90,6 +91,14 @@ class DownloadService {
   /// Asks the page to send the blob at an address (the script's
   /// `__tahorBlobFetch`); null where the engine cannot.
   final Future<void> Function(Uri url, String? fileName)? _requestBlob;
+
+  /// Asks the person whether to save a file. Null where nobody is asked.
+  final Future<bool> Function(DownloadPrompt prompt)? _confirm;
+  bool _asking = false;
+
+  /// When the person last agreed to send a form again: that yes also covers
+  /// the one file the page sends back.
+  DateTime? _formApproved;
 
   /// Asks the person whether a form may be sent again to get its file. Null
   /// where nothing can ask, which makes a file from a form unsupported.
@@ -247,7 +256,13 @@ class DownloadService {
   /// Starts a download and returns its list entry. For a blob or data
   /// address the entry appears when the page starts sending it, so this
   /// returns null.
-  Future<DownloadItem?> download(DownloadSource source) async {
+  ///
+  /// [ask] is false when the person has already chosen this file, as when
+  /// trying it again. Returns null when they say no.
+  Future<DownloadItem?> download(
+    DownloadSource source, {
+    bool ask = true,
+  }) async {
     if (wasFormPost(source.url)) {
       return _downloadFromForm(source);
     }
@@ -268,15 +283,24 @@ class DownloadService {
       await request(source.url, source.fileName);
       return null;
     }
-    final String name = uniqueFileName(
-      fileNameFor(
-        url: source.url,
-        suggested: source.fileName,
-        mimeType: source.mimeType,
-      ),
-      _downloads.fileNames,
+    final String wanted = fileNameFor(
+      url: source.url,
+      suggested: source.fileName,
+      mimeType: source.mimeType,
     );
     final int? length = source.contentLength;
+    if (ask &&
+        !await _ask(
+          DownloadPrompt(
+            fileName: uniqueFileName(wanted, _downloads.fileNames),
+            sizeBytes: length != null && length > 0 ? length : null,
+            host: source.url.host,
+          ),
+        )) {
+      return null;
+    }
+    // Taken only now: another download may have claimed it while asking.
+    final String name = uniqueFileName(wanted, _downloads.fileNames);
     final DownloadItem item = DownloadItem(
       id: _newId(),
       url: source.url.toString(),
@@ -319,6 +343,7 @@ class DownloadService {
     if (!await confirm(source)) {
       return null;
     }
+    _formApproved = _clock();
     await resend(source.url, source.fileName);
     return null;
   }
@@ -384,20 +409,32 @@ class DownloadService {
         mimeType: item.mimeType,
         referer: item.referer == null ? null : Uri.tryParse(item.referer!),
       ),
+      ask: false,
     );
   }
 
-  /// Removes a download from the list, stopping it first when it is running,
-  /// and deletes the file the app itself keeps.
-  Future<void> delete(String id) async {
+  /// Removes a download from the list, stopping it first when it is running.
+  /// A file only the app can see is deleted with it; one in shared storage is
+  /// kept unless [deleteFile] is true. False when a file that should have
+  /// gone is still there.
+  Future<bool> delete(String id, {bool deleteFile = false}) async {
     final DownloadItem? item = _downloads.byId(id);
     if (item == null) {
-      return;
+      return true;
     }
     if (item.isActive) {
       await cancel(id);
     }
     await _downloads.remove(id);
+    bool deleted = true;
+    final String? saved = item.savedPath;
+    if (saved != null && (deleteFile || !item.isInSharedStorage)) {
+      try {
+        deleted = await _engine.deleteFile(saved);
+      } on Exception {
+        deleted = false;
+      }
+    }
     switch (item.tier) {
       case DownloadTier.background:
         await _engine.forget(id);
@@ -409,6 +446,7 @@ class DownloadService {
           // The file is gone or cannot be deleted; the entry is removed anyway.
         }
     }
+    return deleted;
   }
 
   /// Handles a message from the page script that sends blobs and answers it
@@ -423,6 +461,7 @@ class DownloadService {
           }
           return 'ok';
         case 'noresend':
+          _formApproved = null;
           _onResendFailed?.call();
           return 'ok';
       }
@@ -594,20 +633,50 @@ class DownloadService {
   String _scriptId(String itemId) =>
       itemId.startsWith('blob-') ? itemId.substring('blob-'.length) : itemId;
 
-  String? _onBlobStart(BlobStart start) {
+  Future<bool> _ask(DownloadPrompt prompt) async {
+    final Future<bool> Function(DownloadPrompt)? confirm = _confirm;
+    if (confirm == null) {
+      return true;
+    }
+    // One question at a time: a page cannot stack them.
+    if (_asking) {
+      return false;
+    }
+    _asking = true;
+    try {
+      return await confirm(prompt);
+    } finally {
+      _asking = false;
+    }
+  }
+
+  Future<String?> _onBlobStart(BlobStart start) async {
     final String id = _blobItemId(start.id);
     // A page that sends the same id twice must not replace an earlier entry.
     if (_downloads.byId(id) != null) {
       return null;
     }
-    final String name = uniqueFileName(
-      fileNameFor(
-        url: Uri(scheme: 'blob'),
-        suggested: start.name,
-        mimeType: start.mimeType,
-      ),
-      _downloads.fileNames,
+    final String wanted = fileNameFor(
+      url: Uri(scheme: 'blob'),
+      suggested: start.name,
+      mimeType: start.mimeType,
     );
+    final DateTime? approved = _formApproved;
+    _formApproved = null;
+    // A file over the ceiling is not asked about: it is refused and said so.
+    if ((approved == null || _clock().difference(approved) > formMemory) &&
+        start.sizeBytes <= AppConstants.blobCeilingBytes) {
+      final bool yes = await _ask(
+        DownloadPrompt(
+          fileName: uniqueFileName(wanted, _downloads.fileNames),
+          sizeBytes: start.sizeBytes,
+        ),
+      );
+      if (!yes || _downloads.byId(id) != null) {
+        return null;
+      }
+    }
+    final String name = uniqueFileName(wanted, _downloads.fileNames);
     unawaited(
       _downloads.put(
         DownloadItem(
@@ -641,11 +710,25 @@ class DownloadService {
       );
       return;
     }
-    final String? path = result.key == null
+    String? path = result.key == null
         ? null
         : await _files.pathOf(namespace, result.key!);
+    if (path != null) {
+      try {
+        path =
+            await _engine.publish(
+              path,
+              fileName: item.fileName,
+              mimeType: item.mimeType,
+            ) ??
+            path;
+      } on Exception {
+        // It stays in the app's storage, from where it can still be opened.
+      }
+    }
     await _downloads.put(
       item.copyWith(
+        fileName: _nameOf(path) ?? item.fileName,
         status: DownloadStatus.completed,
         receivedBytes: result.sizeBytes,
         totalBytes: result.sizeBytes,
@@ -656,6 +739,13 @@ class DownloadService {
   }
 
   // ---- Shared.
+
+  /// The name a file in shared storage ended up with: the system renames one
+  /// that would replace another.
+  static String? _nameOf(String? path) =>
+      path != null && path.startsWith('/storage/')
+      ? path.substring(path.lastIndexOf('/') + 1)
+      : null;
 
   Future<void> _fail(DownloadItem item, DownloadFailure failure) => _downloads
       .put(item.copyWith(status: DownloadStatus.failed, failure: failure));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -18,6 +19,12 @@ import 'support/test_app.dart';
 
 /// Answers the app's questions, and keeps what it was told.
 class DownloadPresenter implements HostPresenter {
+  @override
+  Future<bool> askDownload(DownloadPrompt prompt) async => true;
+
+  @override
+  void showDownloadProgress(String id) {}
+
   final List<(DownloadNotice, String?)> notices = <(DownloadNotice, String?)>[];
   int questions = 0;
 
@@ -87,7 +94,7 @@ void main() {
     for (final DownloadItem item in List<DownloadItem>.of(
       app.deps.downloads.value,
     )) {
-      await app.deps.downloadService.delete(item.id);
+      await app.deps.downloadService.delete(item.id, deleteFile: true);
     }
     expect(app.deps.downloads.value, isEmpty);
     return app;
@@ -137,6 +144,7 @@ void main() {
           userAgent: 'TahorTest/1.0',
           referer: server.uri('/a'),
         ),
+        ask: false,
       ))!;
       expect(started.tier, DownloadTier.background);
       final DownloadItem done = await waitFor(
@@ -163,6 +171,7 @@ void main() {
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/secret.bin')),
+        ask: false,
       ))!;
       final DownloadItem failed = await waitFor(
         tester,
@@ -184,6 +193,7 @@ void main() {
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/missing.bin')),
+        ask: false,
       ))!;
       final DownloadItem failed = await waitFor(
         tester,
@@ -209,6 +219,7 @@ void main() {
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/big.bin')),
+        ask: false,
       ))!;
       await pumpUntil(
         tester,
@@ -253,6 +264,7 @@ void main() {
     try {
       final DownloadItem started = (await app.deps.downloadService.download(
         DownloadSource(url: server.uri('/files/big.bin')),
+        ask: false,
       ))!;
       await pumpUntil(
         tester,
@@ -334,6 +346,11 @@ void main() {
       )!;
       expect(saved.tier, DownloadTier.blob);
       expect(saved.totalBytes, size);
+      expect(
+        saved.isInSharedStorage,
+        isTrue,
+        reason: 'in the Downloads folder, not the app: ${saved.savedPath}',
+      );
       final File file = File(saved.savedPath!);
       expect(await file.length(), size);
       // The first and last bytes are the page's pattern, and no part file is
@@ -374,6 +391,7 @@ void main() {
   ) async {
     final LiveApp app = await launch(tester);
     try {
+      app.deps.engineHost.attachPresenter(DownloadPresenter());
       await load(tester, app.deps.tabs, '/a');
       // No click: the app asks the page to send a blob, as it does when the
       // web view reports a blob address.
@@ -444,7 +462,52 @@ void main() {
         (DownloadItem i) => i.fileName == 'report.csv',
       )!;
       expect(saved.tier, DownloadTier.blob);
+      expect(saved.isInSharedStorage, isTrue, reason: '${saved.savedPath}');
       expect(await File(saved.savedPath!).readAsString(), 'a,b\n1,2\n');
+      // Deleting the file too really removes it from the Downloads folder.
+      expect(
+        await app.deps.downloadService.delete(saved.id, deleteFile: true),
+        isTrue,
+      );
+      expect(File(saved.savedPath!).existsSync(), isFalse);
+    } finally {
+      await app.shutDown(tester);
+    }
+  });
+
+  testWidgets('the real question is asked, and Save starts the download', (
+    WidgetTester tester,
+  ) async {
+    final LiveApp app = await launch(tester);
+    try {
+      await load(tester, app.deps.tabs, '/a');
+      unawaited(
+        app.deps.engine.evaluate(
+          app.deps.tabs.activeTab.id,
+          "window.__tahorBlobFetch(URL.createObjectURL(new Blob(['ok'], "
+          "{type: 'text/plain'})), 'asked.txt');",
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('Save').evaluate().isNotEmpty,
+        what: 'the question',
+      );
+      expect(app.deps.downloads.value, isEmpty);
+      await pumpFor(tester, const Duration(seconds: 1));
+      await tester.tap(find.text('Save'));
+      await pumpUntil(
+        tester,
+        () => app.deps.downloads.value.any(
+          (DownloadItem i) =>
+              i.fileName == 'asked.txt' && i.status == DownloadStatus.completed,
+        ),
+        what: 'asked.txt to be saved',
+      );
+      await app.deps.downloadService.delete(
+        app.deps.downloads.value.single.id,
+        deleteFile: true,
+      );
     } finally {
       await app.shutDown(tester);
     }

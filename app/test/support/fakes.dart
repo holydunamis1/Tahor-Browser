@@ -256,6 +256,12 @@ class FakeShare implements Share {
   @override
   Future<void> shareUrl(Uri url, {String? title}) async =>
       shared.add((url, title));
+
+  final List<(String, String?)> sharedFiles = <(String, String?)>[];
+
+  @override
+  Future<void> shareFile(String path, {String? mimeType}) async =>
+      sharedFiles.add((path, mimeType));
 }
 
 class FakeAppInfo implements AppInfo {
@@ -691,6 +697,30 @@ class FakeDownloadEngine implements DownloadEngine {
   final List<String> resumed = <String>[];
   final List<String> canceled = <String>[];
   final List<String> forgotten = <String>[];
+  final List<(String, String, String?)> published =
+      <(String, String, String?)>[];
+  final List<String> deletedFiles = <String>[];
+
+  /// Where [publish] says a file went; null leaves it where it was.
+  String? publishTo;
+  bool canDeleteFile = true;
+
+  @override
+  Future<String?> publish(
+    String path, {
+    required String fileName,
+    String? mimeType,
+  }) async {
+    published.add((path, fileName, mimeType));
+    return publishTo;
+  }
+
+  @override
+  Future<bool> deleteFile(String path) async {
+    deletedFiles.add(path);
+    return canDeleteFile;
+  }
+
   bool canPause = true;
   bool canResume = true;
   Object? failStart;

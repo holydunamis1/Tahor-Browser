@@ -903,6 +903,8 @@ Modified: `browser_menu_sheet` (Downloads), `image_long_press_menu` (Save image)
 
 Run: branch `batch/b25`, commit `b25: download interface and verification`. Then the M5 exit.
 
+**As built:** see D-139.
+
 ## 14. File manifest, M6: Privacy and data (B26 to B29)
 
 **M6 exit:** the agent runs the integration workflows and iOS-3. The owner's phone check happens in the final test APK: history is off by default and enabling it records visits; suggestions appear from bookmarks and history only; private tabs leave nothing (and the Android note is visible); the lock engages after backgrounding and the app switcher is blank; Clear browsing data works with a time range; the welcome screen shows once.

@@ -87,6 +87,18 @@ abstract interface class DownloadEngine {
   /// Removes what the engine keeps about [id] once it is not listed any more.
   Future<void> forget(String id);
 
+  /// Moves a file the app holds to the shared Downloads folder under
+  /// [fileName] and returns its new path. Null where that is not possible,
+  /// and then the file stays where it was.
+  Future<String?> publish(
+    String path, {
+    required String fileName,
+    String? mimeType,
+  });
+
+  /// Deletes a saved file. False when it is there and could not be deleted.
+  Future<bool> deleteFile(String path);
+
   Stream<EngineProgress> get progress;
 
   Stream<EngineStatus> get statuses;
