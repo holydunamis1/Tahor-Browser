@@ -149,6 +149,50 @@ if [ -z "$(adb shell pidof "$pkg" | tr -d '\r')" ]; then
 else
   echo "INTENT-CHECK OK: the app is running after a link started it"
 fi
+# ---- Downloads (B25): the question, the progress and the list, on a real file.
+# Buttons are found by their label: asking for the screen's tree turns on the
+# app's accessibility labels, so no positions are guessed. Best effort.
+tap_label() {
+  local spot
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  spot="$(adb exec-out cat /sdcard/ui.xml 2>/dev/null | python3 -c '
+import re, sys
+want = sys.argv[1]
+for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
+    labels = re.findall(r" (?:text|content-desc)=\"([^\"]*)\"", node)
+    if any(label.split("&#10;")[0] == want for label in labels):
+        b = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node)
+        x1, y1, x2, y2 = map(int, b.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "$1")"
+  if [ -z "$spot" ]; then
+    echo "DOWNLOAD-TOUR: no '$1' on screen"
+    return 1
+  fi
+  echo "DOWNLOAD-TOUR: tapping '$1'"
+  # shellcheck disable=SC2086
+  tap $spot
+  sleep 3
+}
+adb shell am start -W -a android.intent.action.VIEW \
+  -d "https://github.com/holydunamis1/Tahor-Browser/archive/refs/heads/main.zip" \
+  -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 15
+snap 12-download-question
+tap_label "Save" || true
+snap 13-download-progress
+tap_label "Hide" || true
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+tap_label "Downloads" || true
+snap 14-downloads
+tap_label "Delete" || true
+snap 15-delete-question
+adb shell input keyevent 4 || true
+sleep 1
+adb shell input keyevent 4 || true
+sleep 1
 adb shell cmd uimode night yes || true
 sleep 3
 snap 07-phone-dark-mode
