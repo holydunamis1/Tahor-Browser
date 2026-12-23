@@ -144,6 +144,29 @@ void main() {
       expect(find.text('PERMISSIONS'), findsOneWidget);
     });
 
+    appTest('a page\'s menu scrolls to Settings on a phone screen', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      final TestApp app = await TestApp.pump(tester);
+      app.deps.tabs.handleEvent(
+        PageStarted(
+          app.deps.tabs.value.activeTab.id,
+          Uri.parse('https://example.com/'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(chip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Desktop site'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search engine'), findsOneWidget);
+    });
+
     appTest('Settings lists Site settings and About', (
       WidgetTester tester,
     ) async {
