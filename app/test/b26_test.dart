@@ -105,7 +105,8 @@ void main() {
       title: 'Page A',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Today'), findsOneWidget);
+    // Section headers are shown in capitals.
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Page A'), findsOneWidget);
   });
 

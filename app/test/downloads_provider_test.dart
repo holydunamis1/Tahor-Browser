@@ -36,7 +36,7 @@ void main() {
   tearDown(() => provider.dispose());
 
   test('the table is the third migration step', () {
-    expect(DatabaseMigrations.app.steps.map((m) => m.toVersion), <int>[2, 3]);
+    expect(DatabaseMigrations.app.steps.map((m) => m.toVersion), <int>[2, 3, 4, 5]);
     expect(DownloadsProvider.createTable, contains('downloads'));
   });
 

@@ -33,9 +33,9 @@ void main() {
     });
 
     test(
-      'the app has the baseline plus the site settings and downloads steps',
+      'the app has the baseline plus one step per stored feature',
       () {
-        expect(DatabaseMigrations.app.latestVersion, 3);
+        expect(DatabaseMigrations.app.latestVersion, 5);
         expect(
           DatabaseMigrations(const <Migration<SqlExecutor>>[]).latestVersion,
           1,
