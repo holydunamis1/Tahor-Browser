@@ -32,16 +32,13 @@ void main() {
       );
     });
 
-    test(
-      'the app has the baseline plus one step per stored feature',
-      () {
-        expect(DatabaseMigrations.app.latestVersion, 5);
-        expect(
-          DatabaseMigrations(const <Migration<SqlExecutor>>[]).latestVersion,
-          1,
-        );
-      },
-    );
+    test('the app has the baseline plus one step per stored feature', () {
+      expect(DatabaseMigrations.app.latestVersion, 5);
+      expect(
+        DatabaseMigrations(const <Migration<SqlExecutor>>[]).latestVersion,
+        1,
+      );
+    });
 
     test('the latest version is the last step', () {
       final DatabaseMigrations m = DatabaseMigrations(<Migration<SqlExecutor>>[
