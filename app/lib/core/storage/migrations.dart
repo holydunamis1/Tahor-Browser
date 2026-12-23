@@ -1,6 +1,8 @@
 import '../contracts/key_value_store.dart';
 import '../contracts/local_database.dart';
 import '../providers/downloads_provider.dart';
+import '../services/bookmark_service.dart';
+import '../services/history_service.dart';
 import '../services/site_settings_service.dart';
 import 'storage_keys.dart';
 
@@ -32,8 +34,8 @@ class DatabaseMigrations {
   DatabaseMigrations(List<Migration<SqlExecutor>> steps)
     : steps = _validated<SqlExecutor>(steps);
 
-  /// The migrations the app ships. Later batches append their steps:
-  /// history (4), bookmarks (5). Step 2 is site settings, step 3 downloads.
+  /// The migrations the app ships: site settings (2), downloads (3), history
+  /// (4), bookmarks (5).
   static final DatabaseMigrations app = DatabaseMigrations(
     <Migration<SqlExecutor>>[
       // 2: per-site settings.
@@ -46,6 +48,18 @@ class DatabaseMigrations {
         3,
         (SqlExecutor db) => db.execute(DownloadsProvider.createTable),
       ),
+      // 4: history.
+      Migration<SqlExecutor>(4, (SqlExecutor db) async {
+        for (final String sql in HistoryService.createStatements) {
+          await db.execute(sql);
+        }
+      }),
+      // 5: bookmarks and their folders.
+      Migration<SqlExecutor>(5, (SqlExecutor db) async {
+        for (final String sql in BookmarkService.createStatements) {
+          await db.execute(sql);
+        }
+      }),
     ],
   );
 

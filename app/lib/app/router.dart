@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../core/constants/route_names.dart';
 import '../screens/about_screen.dart';
 import '../screens/adblock_settings_screen.dart';
+import '../screens/bookmarks_screen.dart';
 import '../screens/browser_screen.dart';
+import '../screens/history_screen.dart';
 import '../screens/downloads_screen.dart';
 import '../screens/pdf_screen.dart';
 import '../screens/settings_screen.dart';
@@ -37,6 +39,16 @@ abstract final class AppRoutes {
         return AppPageRoute<void>(
           settings: settings,
           builder: (BuildContext context) => const SiteSettingsScreen(),
+        );
+      case RouteNames.history:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const HistoryScreen(),
+        );
+      case RouteNames.bookmarks:
+        return AppPageRoute<void>(
+          settings: settings,
+          builder: (BuildContext context) => const BookmarksScreen(),
         );
       case RouteNames.downloads:
         return AppPageRoute<void>(

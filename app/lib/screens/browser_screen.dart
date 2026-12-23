@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../core/app_scope.dart';
+import '../core/models/bookmark.dart';
 import '../core/models/download_item.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
@@ -18,6 +19,7 @@ import '../core/theme/theme_builder.dart';
 import '../l10n/l10n_extensions.dart';
 import '../widgets/browser/address_bar.dart';
 import '../widgets/browser/back_forward_sheet.dart';
+import '../widgets/browser/bookmark_edit_sheet.dart';
 import '../widgets/browser/browser_menu_sheet.dart';
 import '../widgets/browser/download_sheet.dart';
 import '../widgets/browser/browser_nav_bar.dart';
@@ -287,6 +289,36 @@ class _BrowserScreenState extends State<BrowserScreen>
         ),
       if (hasPage)
         MenuAction(
+          id: 'bookmark',
+          label: deps.bookmarks.isBookmarked(tab.url)
+              ? l10n.menuBookmarked
+              : l10n.menuBookmark,
+          glyph: AppIcons.bookmark,
+          group: MenuGroup.quick,
+          onSelected: () {
+            final Bookmark? saved = deps.bookmarks.byUrl(tab.url);
+            if (saved != null) {
+              unawaited(
+                showBookmarkEditSheet(
+                  context: context,
+                  deps: deps,
+                  bookmark: saved,
+                ),
+              );
+              return;
+            }
+            unawaited(
+              deps.bookmarks.add(
+                tab.url,
+                title: tab.title ?? '',
+                faviconUrl: tab.faviconUrl,
+              ),
+            );
+            deps.feedback.show(l10n.bookmarkAdded);
+          },
+        ),
+      if (hasPage)
+        MenuAction(
           id: 'find',
           label: l10n.menuFind,
           glyph: AppIcons.search,
@@ -349,6 +381,24 @@ class _BrowserScreenState extends State<BrowserScreen>
           group: MenuGroup.tabs,
           onSelected: deps.tabs.reopenClosedTab,
         ),
+      MenuAction(
+        id: 'bookmarks',
+        label: l10n.bookmarksTitle,
+        glyph: AppIcons.folder,
+        group: MenuGroup.library,
+        onSelected: () => unawaited(
+          Navigator.of(context).pushNamed<void>(RouteNames.bookmarks),
+        ),
+      ),
+      MenuAction(
+        id: 'history',
+        label: l10n.historyTitle,
+        glyph: AppIcons.history,
+        group: MenuGroup.library,
+        onSelected: () => unawaited(
+          Navigator.of(context).pushNamed<void>(RouteNames.history),
+        ),
+      ),
       MenuAction(
         id: 'downloads',
         label: l10n.menuDownloads,

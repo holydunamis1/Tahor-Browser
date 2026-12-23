@@ -1123,5 +1123,117 @@
   "imageMenuSave": "Save image",
   "@imageMenuSave": {
     "description": "Long press menu item on an image."
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "History screen and menu item."
+  },
+  "historySave": "Save history",
+  "@historySave": {
+    "description": "Switch that turns history on."
+  },
+  "historySaveHint": "Kept on this device only. Private tabs are never saved",
+  "@historySaveHint": {
+    "description": "Under the history switch."
+  },
+  "historySearch": "Search history",
+  "@historySearch": {
+    "description": "Search field hint."
+  },
+  "historyClear": "Clear history",
+  "@historyClear": {
+    "description": "Button."
+  },
+  "historyClearTitle": "Clear all history?",
+  "@historyClearTitle": {
+    "description": "Dialog title."
+  },
+  "historyClearBody": "Every saved visit is removed from this device.",
+  "@historyClearBody": {
+    "description": "Dialog text."
+  },
+  "historyEmptyTitle": "No history",
+  "@historyEmptyTitle": {
+    "description": "Empty history list."
+  },
+  "historyNoMatch": "No matches",
+  "@historyNoMatch": {
+    "description": "Search found nothing."
+  },
+  "historyEmptyOff": "History is off. Turn on Save history to keep a list of pages you visit.",
+  "@historyEmptyOff": {
+    "description": "Empty list while history is off."
+  },
+  "historyEmptyOn": "Pages you visit appear here.",
+  "@historyEmptyOn": {
+    "description": "Empty list while history is on."
+  },
+  "historyToday": "Today",
+  "@historyToday": {
+    "description": "Day header."
+  },
+  "historyYesterday": "Yesterday",
+  "@historyYesterday": {
+    "description": "Day header."
+  },
+  "bookmarksTitle": "Bookmarks",
+  "@bookmarksTitle": {
+    "description": "Bookmarks screen and menu item."
+  },
+  "bookmarksEmptyTitle": "No bookmarks yet",
+  "@bookmarksEmptyTitle": {
+    "description": "Empty bookmarks list."
+  },
+  "bookmarksEmptyBody": "Open the menu on a page and choose Bookmark.",
+  "@bookmarksEmptyBody": {
+    "description": "Under the empty title."
+  },
+  "menuBookmark": "Bookmark",
+  "@menuBookmark": {
+    "description": "Menu quick action that saves the page."
+  },
+  "menuBookmarked": "Saved",
+  "@menuBookmarked": {
+    "description": "Menu quick action on a saved page."
+  },
+  "bookmarkAdded": "Bookmark saved",
+  "@bookmarkAdded": {
+    "description": "Shown after saving a page."
+  },
+  "bookmarkEdit": "Edit",
+  "@bookmarkEdit": {
+    "description": "Button on a bookmark row."
+  },
+  "bookmarkEditTitle": "Edit bookmark",
+  "@bookmarkEditTitle": {
+    "description": "Sheet title."
+  },
+  "bookmarkName": "Name",
+  "@bookmarkName": {
+    "description": "Field."
+  },
+  "bookmarkAddress": "Address",
+  "@bookmarkAddress": {
+    "description": "Field."
+  },
+  "bookmarkNoFolder": "No folder",
+  "@bookmarkNoFolder": {
+    "description": "Folder choice."
+  },
+  "bookmarkNewFolder": "New folder",
+  "@bookmarkNewFolder": {
+    "description": "Button and dialog title."
+  },
+  "bookmarkRenameFolder": "Rename folder",
+  "@bookmarkRenameFolder": {
+    "description": "Button and dialog title."
+  },
+  "bookmarkDeleteFolder": "Delete folder",
+  "@bookmarkDeleteFolder": {
+    "description": "Button. Its bookmarks are kept."
+  },
+  "bookmarkFolderName": "Folder name",
+  "@bookmarkFolderName": {
+    "description": "Field."
   }
 }

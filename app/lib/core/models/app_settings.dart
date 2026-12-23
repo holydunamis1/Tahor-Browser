@@ -30,6 +30,7 @@ class AppSettings {
     this.adblockEnabled = true,
     this.blocklistAutoUpdate = false,
     this.httpsOnly = true,
+    this.historyEnabled = false,
   });
 
   /// The version written into every saved value.
@@ -56,6 +57,9 @@ class AppSettings {
   /// default; a value saved before this setting existed reads as on.
   final bool httpsOnly;
 
+  /// Keep a list of visited pages. Off unless the person turns it on.
+  final bool historyEnabled;
+
   /// Reads a saved value. Never throws: anything unusable becomes a default.
   factory AppSettings.fromJson(Map<String, Object?> json) {
     final Object? mode = json['themeMode'];
@@ -65,6 +69,7 @@ class AppSettings {
     final Object? adblock = json['adblockEnabled'];
     final Object? auto = json['blocklistAutoUpdate'];
     final Object? httpsOnly = json['httpsOnly'];
+    final Object? history = json['historyEnabled'];
     return AppSettings(
       themeMode: mode is String
           ? (AppThemeMode.values.asNameMap()[mode] ?? AppThemeMode.system)
@@ -80,6 +85,7 @@ class AppSettings {
       adblockEnabled: adblock is bool ? adblock : true,
       blocklistAutoUpdate: auto is bool ? auto : false,
       httpsOnly: httpsOnly is bool ? httpsOnly : true,
+      historyEnabled: history is bool ? history : false,
     );
   }
 
@@ -98,6 +104,7 @@ class AppSettings {
     'adblockEnabled': adblockEnabled,
     'blocklistAutoUpdate': blocklistAutoUpdate,
     'httpsOnly': httpsOnly,
+    'historyEnabled': historyEnabled,
   };
 
   /// A copy with changes. Pass `localeCode: null` to go back to the phone's
@@ -110,6 +117,7 @@ class AppSettings {
     bool? adblockEnabled,
     bool? blocklistAutoUpdate,
     bool? httpsOnly,
+    bool? historyEnabled,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -121,6 +129,7 @@ class AppSettings {
       adblockEnabled: adblockEnabled ?? this.adblockEnabled,
       blocklistAutoUpdate: blocklistAutoUpdate ?? this.blocklistAutoUpdate,
       httpsOnly: httpsOnly ?? this.httpsOnly,
+      historyEnabled: historyEnabled ?? this.historyEnabled,
     );
   }
 
@@ -133,7 +142,8 @@ class AppSettings {
       other.startupMode == startupMode &&
       other.adblockEnabled == adblockEnabled &&
       other.blocklistAutoUpdate == blocklistAutoUpdate &&
-      other.httpsOnly == httpsOnly;
+      other.httpsOnly == httpsOnly &&
+      other.historyEnabled == historyEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +154,7 @@ class AppSettings {
     adblockEnabled,
     blocklistAutoUpdate,
     httpsOnly,
+    historyEnabled,
   );
 
   @override

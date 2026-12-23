@@ -28,6 +28,7 @@ void main() {
         'adblockEnabled': true,
         'blocklistAutoUpdate': false,
         'httpsOnly': true,
+        'historyEnabled': false,
       });
     });
 
