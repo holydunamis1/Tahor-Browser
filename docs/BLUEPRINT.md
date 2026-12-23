@@ -926,6 +926,8 @@ Modified: `app_settings.dart` (`historyEnabled`), `tabs_provider.dart` (page fin
 
 Run: branch `batch/b26`, commit `b26: history, bookmarks, folders`.
 
+**As built:** see D-140.
+
 ### B26a. Address-bar suggestions
 
 Local only: nothing typed is sent to anyone before you submit it.
