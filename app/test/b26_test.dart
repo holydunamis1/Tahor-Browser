@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tahorbrowser/core/constants/route_names.dart';
 import 'package:tahorbrowser/core/models/bookmark_folder.dart';
+import 'package:tahorbrowser/core/providers/bookmarks_provider.dart';
+import 'package:tahorbrowser/core/providers/history_provider.dart';
 import 'package:tahorbrowser/core/services/bookmark_service.dart';
 import 'package:tahorbrowser/core/services/history_service.dart';
 import 'package:tahorbrowser/core/storage/persistence_guard.dart';
@@ -67,6 +69,31 @@ void main() {
       expect(history.entries, isEmpty);
     });
   });
+
+  test(
+    'a write that ends after disposal tells nobody and does not fail',
+    () async {
+      final HistoryProvider history = HistoryProvider(
+        HistoryService(
+          FakeLocalDatabase(),
+          PersistenceGuard(),
+          enabled: () => true,
+        ),
+      );
+      final Future<void> pending = history.record(
+        Uri.parse('https://a.example/'),
+      );
+      history.dispose();
+      await pending;
+
+      final BookmarksProvider marks = BookmarksProvider(
+        BookmarkService(FakeLocalDatabase(), PersistenceGuard()),
+      );
+      final Future<Object?> added = marks.add('https://a.example/');
+      marks.dispose();
+      await added;
+    },
+  );
 
   test('deleting a folder keeps its bookmarks', () async {
     final BookmarkService service = BookmarkService(

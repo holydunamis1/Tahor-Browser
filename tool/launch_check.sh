@@ -166,6 +166,13 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 ' "$1")"
+  # A long menu scrolls: what is missing or under the system bar is brought up.
+  if [ "${2:-}" != "again" ] && { [ -z "$spot" ] || [ "${spot#* }" -gt $((H * 88 / 100)) ]; }; then
+    adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 45 / 100)) 400
+    sleep 2
+    tap_label "$1" again
+    return
+  fi
   if [ -z "$spot" ]; then
     echo "DOWNLOAD-TOUR: no '$1' on screen"
     return 1

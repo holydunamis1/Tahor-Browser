@@ -9,6 +9,21 @@ class BookmarksProvider extends ChangeNotifier {
   BookmarksProvider(this._service);
 
   final BookmarkService _service;
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    // A write can finish after the app has let go of the provider.
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   List<Bookmark> get bookmarks => _service.bookmarks;
   List<BookmarkFolder> get folders => _service.folders;
