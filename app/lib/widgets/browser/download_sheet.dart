@@ -56,6 +56,10 @@ String downloadAmount(DownloadProgress progress, AppLocalizations l10n) {
     // Nothing to report yet is not the same as an empty file.
     return progress.receivedBytes == 0 ? l10n.downloadSizeUnknown : received;
   }
+  // A whole file needs no "of".
+  if (progress.receivedBytes >= total) {
+    return formatBytes(total, locale: locale);
+  }
   return l10n.downloadProgressOf(received, formatBytes(total, locale: locale));
 }
 

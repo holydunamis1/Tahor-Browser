@@ -46,6 +46,7 @@ void main() {
     await open(tester);
     expect(find.text('a.zip'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('2.00 KB'), findsOneWidget);
     // The actions share one row.
     final double row = tester.getCenter(find.text('Open')).dy;
     expect(tester.getCenter(find.text('Share')).dy, row);
