@@ -18,8 +18,8 @@ import '../widgets/core/section_header.dart';
 import '../widgets/icons/semantic_icons.dart';
 import '../widgets/settings/setting_switch.dart';
 
-/// Visited pages by day, with search. History is off until the person turns it
-/// on here.
+/// Visited pages by day, with search. History is on until the person turns it
+/// off here.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 

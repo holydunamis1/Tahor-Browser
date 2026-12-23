@@ -91,14 +91,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  appTest('history says it is off and can be turned on', (
+  appTest('history is on from the start and can be turned off', (
     WidgetTester tester,
   ) async {
     final TestApp app = await TestApp.pump(tester);
     await open(tester, RouteNames.history);
-    expect(find.textContaining('History is off'), findsOneWidget);
-    await tester.tap(find.text('Save history'));
-    await tester.pumpAndSettle();
     expect(app.deps.settings.value.historyEnabled, isTrue);
     await app.deps.history.record(
       Uri.parse('https://a.example/'),
@@ -108,6 +105,9 @@ void main() {
     // Section headers are shown in capitals.
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Page A'), findsOneWidget);
+    await tester.tap(find.text('Save history'));
+    await tester.pumpAndSettle();
+    expect(app.deps.settings.value.historyEnabled, isFalse);
   });
 
   appTest('a bookmark is listed and is a shortcut on a new tab', (

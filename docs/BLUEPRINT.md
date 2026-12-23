@@ -367,7 +367,7 @@ After the app is complete (D-44), run B41 and the privacy and support pages of B
 
 **Downloads (M5).** Background downloads on both platforms with pause and resume where the server allows, notifications, cookies for signed-in downloads, blob and data downloads up to 20 MB, a download sheet and screen, Save image.
 
-**Privacy and data (M6).** History (off by default), bookmarks with folders and editing, address-bar suggestions from your own data, private tabs, biometric app lock, Clear browsing data with a time range, a first-run welcome. No accounts, no analytics from us.
+**Privacy and data (M6).** History (on by default), bookmarks with folders and editing, address-bar suggestions from your own data, private tabs, biometric app lock, Clear browsing data with a time range, a first-run welcome. No accounts, no analytics from us.
 
 **Comfort (M7).** Reader mode; text size from a menu sheet and Settings; screen filter; one-handed mode; QR scan and generate; light and dark theme (M1).
 
@@ -398,7 +398,7 @@ The menu is `browser_menu_sheet`: a bottom sheet with a 20 radius, rows made of 
 | Tabs | New private tab | always | B27 | blank tab with `incognito_home` |
 | Tabs | Reopen closed tab | a tab was closed this session | B12 | `tabs_provider` |
 | Library | Bookmarks | always | B26 | `bookmarks_screen` |
-| Library | History | always | B26 | `history_screen` (explains history is off until enabled) |
+| Library | History | always | B26 | `history_screen` (history is on until turned off) |
 | Library | Downloads | always | B25 | `downloads_screen` |
 | Library | Scan QR code | always | B32 | `qr_screen`, Scan mode |
 | Library | Clear browsing data | always | B29 | `clear_data_sheet` |
@@ -907,7 +907,7 @@ Run: branch `batch/b25`, commit `b25: download interface and verification`. Then
 
 ## 14. File manifest, M6: Privacy and data (B26 to B29)
 
-**M6 exit:** the agent runs the integration workflows and iOS-3. The owner's phone check happens in the final test APK: history is off by default and enabling it records visits; suggestions appear from bookmarks and history only; private tabs leave nothing (and the Android note is visible); the lock engages after backgrounding and the app switcher is blank; Clear browsing data works with a time range; the welcome screen shows once.
+**M6 exit:** the agent runs the integration workflows and iOS-3. The owner's phone check happens in the final test APK: history records visits by default and can be turned off; suggestions appear from bookmarks and history only; private tabs leave nothing (and the Android note is visible); the lock engages after backgrounding and the app switcher is blank; Clear browsing data works with a time range; the welcome screen shows once.
 
 ### B26. History, bookmarks, folders
 
@@ -918,7 +918,7 @@ Run: branch `batch/b25`, commit `b25: download interface and verification`. Then
 - `app/lib/core/services/bookmark_service.dart`. Contains: add, remove, toggle by URL, list; folder create, rename, delete and move; tables `bookmarks` and folders (schema v5). Used by: bookmarks\_provider.
 - `app/lib/core/providers/history_provider.dart`. Contains: the enabled flag (default off), list and search notifiers.
 - `app/lib/core/providers/bookmarks_provider.dart`. Contains: list notifier and `isBookmarked(url)` for the active tab.
-- `app/lib/screens/history_screen.dart`. Contains: a day-grouped list with section headers, search, per-row delete, clear with confirmation; the empty state explains that history is off by default and offers to enable it.
+- `app/lib/screens/history_screen.dart`. Contains: a day-grouped list with section headers, search, per-row delete, clear with confirmation; the empty state explains when history has been turned off and offers to enable it.
 - `app/lib/screens/bookmarks_screen.dart`. Contains: folders as rows with a chevron, bookmark rows, edit and delete actions, an empty state. The banner slot arrives in B34.
 - `app/lib/widgets/browser/bookmark_edit_sheet.dart`. Contains: title, address and folder picker; delete. Used by: bookmarks\_screen, the Bookmark quick action.
 
@@ -966,7 +966,7 @@ Run: branch `batch/b28`, commit `b28: biometric lock`.
 
 - `app/lib/core/services/clear_browsing_data_service.dart`. Contains: selective clear with a time range (last hour, last 24 hours, last 7 days, all time) of history, cookies and site data, cache, the downloads list (files stay) and saved tab state, through the engine and services. iOS honours the range for cookies, site data and cache; Android's cookie, storage and cache calls only clear everything, so the sheet says so and applies all time there. Returns a result report for feedback.
 - `app/lib/widgets/browser/clear_data_sheet.dart`. Contains: checkboxes (Browsing history, Cookies and site data, Cached images and files, Downloads list, Saved tabs), time-range chips, a primary Clear button with a confirmation and a feedback banner. Used by: browser\_menu\_sheet, privacy\_settings\_screen.
-- `app/lib/screens/privacy_settings_screen.dart`. Contains: save history (off by default), HTTPS-only, Warn about dangerous sites (on by default), biometric lock (only if available), Clear browsing data. B33 adds the consent privacy-options row.
+- `app/lib/screens/privacy_settings_screen.dart`. Contains: save history (on by default), HTTPS-only, Warn about dangerous sites (on by default), biometric lock (only if available), Clear browsing data. B33 adds the consent privacy-options row.
 - `app/lib/screens/welcome_screen.dart`. Contains: shown once: no accounts, no analytics from us; says that the app downloads its ad-blocking list from our website once; a history opt-in switch (off), a search engine choice, a primary Continue.
 
 Modified: `settings_screen`, `browser_menu_sheet` (Clear browsing data), `router` (`/privacy`, `/welcome`), `bootstrap.dart` (first-run routing), `app_settings.dart` (`welcomeSeen`, `warnDangerousSites`), `app_en.arb`. Tests: `clear_browsing_data_service_test`, a welcome flow widget test.

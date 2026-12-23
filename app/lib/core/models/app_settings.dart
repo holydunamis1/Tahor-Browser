@@ -30,7 +30,7 @@ class AppSettings {
     this.adblockEnabled = true,
     this.blocklistAutoUpdate = false,
     this.httpsOnly = true,
-    this.historyEnabled = false,
+    this.historyEnabled = true,
   });
 
   /// The version written into every saved value.
@@ -57,7 +57,7 @@ class AppSettings {
   /// default; a value saved before this setting existed reads as on.
   final bool httpsOnly;
 
-  /// Keep a list of visited pages. Off unless the person turns it on.
+  /// Keep a list of visited pages. On unless the person turns it off.
   final bool historyEnabled;
 
   /// Reads a saved value. Never throws: anything unusable becomes a default.
@@ -85,7 +85,7 @@ class AppSettings {
       adblockEnabled: adblock is bool ? adblock : true,
       blocklistAutoUpdate: auto is bool ? auto : false,
       httpsOnly: httpsOnly is bool ? httpsOnly : true,
-      historyEnabled: history is bool ? history : false,
+      historyEnabled: history is bool ? history : true,
     );
   }
 
