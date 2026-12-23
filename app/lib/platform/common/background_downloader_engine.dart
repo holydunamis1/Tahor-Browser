@@ -223,11 +223,20 @@ class BackgroundDownloaderEngine implements DownloadEngine {
     } on Exception {
       path = null;
     }
+    int? size = _expected[id];
+    if (size == null && path != null) {
+      // The server did not say how large it was; the file does.
+      try {
+        size = await File(path).length();
+      } on FileSystemException {
+        // The size stays unknown.
+      }
+    }
     _statuses.add(
       EngineStatus(
         id,
         EngineState.completed,
-        totalBytes: _expected[id],
+        totalBytes: size,
         savedPath: path,
       ),
     );

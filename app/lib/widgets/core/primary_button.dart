@@ -91,7 +91,10 @@ class TextActionButton extends StatelessWidget {
     final theme = AppTheme.of(context);
     return Pressable(
       onTap: onPressed,
+      // No wider than its label where the width is free, so that several sit
+      // side by side in a row of actions.
       child: Center(
+        widthFactor: 1,
         child: Padding(
           padding: AppInsets.horizontal(Spacing.m),
           child: Text(

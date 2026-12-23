@@ -504,6 +504,7 @@ void main() {
         ),
         what: 'asked.txt to be saved',
       );
+      expect(app.deps.downloads.value.single.totalBytes, 2);
       await app.deps.downloadService.delete(
         app.deps.downloads.value.single.id,
         deleteFile: true,
