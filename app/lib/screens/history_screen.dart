@@ -95,7 +95,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final String label = _day(entry.visitedAt, context);
           if (label != day) {
             day = label;
-            rows.add(SectionHeader(title: label));
+            rows.add(SectionHeader(label));
           }
           rows.add(
             PremiumRow(
