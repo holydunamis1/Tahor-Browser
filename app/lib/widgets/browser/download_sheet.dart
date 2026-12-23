@@ -52,9 +52,15 @@ String downloadAmount(DownloadProgress progress, AppLocalizations l10n) {
   final String locale = l10n.localeName;
   final int? total = progress.totalBytes;
   final String received = formatBytes(progress.receivedBytes, locale: locale);
-  return total == null
-      ? received
-      : l10n.downloadProgressOf(received, formatBytes(total, locale: locale));
+  if (total == null) {
+    // Nothing to report yet is not the same as an empty file.
+    return progress.receivedBytes == 0 ? l10n.downloadSizeUnknown : received;
+  }
+  // A whole file needs no "of".
+  if (progress.receivedBytes >= total) {
+    return formatBytes(total, locale: locale);
+  }
+  return l10n.downloadProgressOf(received, formatBytes(total, locale: locale));
 }
 
 /// Asks whether to save a file. Dismissing the sheet means no.

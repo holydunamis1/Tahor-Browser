@@ -46,6 +46,11 @@ void main() {
     await open(tester);
     expect(find.text('a.zip'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('2.00 KB'), findsOneWidget);
+    // The actions share one row.
+    final double row = tester.getCenter(find.text('Open')).dy;
+    expect(tester.getCenter(find.text('Share')).dy, row);
+    expect(tester.getCenter(find.text('Delete')).dy, row);
     await tester.tap(find.text('Open'));
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
@@ -86,6 +91,22 @@ void main() {
     expect(find.text('Pause'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
+  });
+
+  appTest('an unknown size is not shown as nothing', (
+    WidgetTester tester,
+  ) async {
+    final TestApp app = await TestApp.pump(tester);
+    await app.deps.downloads.put(
+      done('c', '/x').copyWith(
+        status: DownloadStatus.running,
+        savedPath: null,
+        totalBytes: null,
+        receivedBytes: 0,
+      ),
+    );
+    await open(tester);
+    expect(find.text('Size unknown'), findsOneWidget);
   });
 
   appTest('the question answers yes only on Save', (WidgetTester tester) async {
