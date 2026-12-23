@@ -193,6 +193,23 @@ adb shell input keyevent 4 || true
 sleep 1
 adb shell input keyevent 4 || true
 sleep 1
+# ---- History and bookmarks (B26): the lists, after the pages above.
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+snap 16-menu-with-library
+tap_label "History" || true
+snap 17-history
+adb shell input keyevent 4 || true
+sleep 2
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+tap_label "Bookmark" || true
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+tap_label "Bookmarks" || true
+snap 18-bookmarks
+adb shell input keyevent 4 || true
+sleep 1
 adb shell cmd uimode night yes || true
 sleep 3
 snap 07-phone-dark-mode
