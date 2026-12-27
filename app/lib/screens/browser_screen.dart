@@ -348,7 +348,7 @@ class _BrowserScreenState extends State<BrowserScreen>
           id: 'open-external',
           label: l10n.menuOpenInBrowser,
           glyph: AppIcons.openExternal,
-          group: MenuGroup.page,
+          group: MenuGroup.more,
           onSelected: () {
             final Uri? uri = Uri.tryParse(tab.url);
             if (uri != null) {
@@ -361,7 +361,7 @@ class _BrowserScreenState extends State<BrowserScreen>
           id: 'print',
           label: l10n.menuPrint,
           glyph: AppIcons.print,
-          group: MenuGroup.page,
+          group: MenuGroup.more,
           onSelected: () => unawaited(deps.engine.printPage(tab.id)),
         ),
       if (hasPage && SiteSettingsProvider.hostOf(tab.url) != null)

@@ -181,9 +181,9 @@
   "@menuGroupLibrary": {
     "description": "Browser menu section title for bookmarks, history and downloads."
   },
-  "menuGroupApp": "App",
-  "@menuGroupApp": {
-    "description": "Browser menu section title for app-level actions."
+  "menuGroupMore": "More",
+  "@menuGroupMore": {
+    "description": "Menu header over rarely used actions."
   },
   "settingsTitle": "Settings",
   "@settingsTitle": {

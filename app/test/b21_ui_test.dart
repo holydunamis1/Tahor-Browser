@@ -144,11 +144,11 @@ void main() {
       expect(find.text('PERMISSIONS'), findsOneWidget);
     });
 
-    appTest('a page\'s menu scrolls to Settings on a phone screen', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2340);
+    Future<void> openPageMenu(WidgetTester tester, Size pixels) async {
+      tester.view.physicalSize = pixels;
       tester.view.devicePixelRatio = 2.625;
+      // A status bar and a three-button navigation bar.
+      tester.view.padding = const FakeViewPadding(top: 63, bottom: 132);
       addTearDown(tester.view.reset);
       final TestApp app = await TestApp.pump(tester);
       app.deps.tabs.handleEvent(
@@ -160,11 +160,34 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(chip('Menu'));
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Desktop site'), const Offset(0, -400));
+    }
+
+    appTest('Downloads and Settings are on screen without scrolling', (
+      WidgetTester tester,
+    ) async {
+      await openPageMenu(tester, const Size(1080, 2340));
+      expect(find.text('Downloads').hitTestable(), findsOneWidget);
+      expect(find.text('Settings').hitTestable(), findsOneWidget);
+    });
+
+    appTest('on a short screen a finger swipe scrolls the menu', (
+      WidgetTester tester,
+    ) async {
+      await openPageMenu(tester, const Size(1080, 1500));
+      // Many small moves, as a finger makes, not one jump.
+      await tester.timedDrag(
+        find.text('Desktop site'),
+        const Offset(0, -250),
+        const Duration(milliseconds: 500),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
+      await tester.timedDrag(
+        find.text('Downloads'),
+        const Offset(0, -250),
+        const Duration(milliseconds: 500),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Search engine'), findsOneWidget);
+      expect(find.text('Settings').hitTestable(), findsOneWidget);
     });
 
     appTest('Settings lists Site settings and About', (
