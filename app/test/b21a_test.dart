@@ -269,6 +269,9 @@ void main() {
       final TestApp app = await page(tester);
       await tester.tap(chip('Menu'));
       await tester.pumpAndSettle();
+      // Lower in the menu than a short screen shows.
+      await tester.ensureVisible(find.text('Print or save as PDF'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Print or save as PDF'));
       await tester.pumpAndSettle();
       expect(app.engine.calls, contains('print ${app.deps.tabs.activeTab.id}'));

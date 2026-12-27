@@ -217,6 +217,8 @@ void main() {
       expect(find.text('Share'), findsOneWidget);
       expect(find.text('Open in system browser'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Open in system browser'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open in system browser'));
       await tester.pumpAndSettle();
       expect(app.launcher.systemBrowser, <Uri>[

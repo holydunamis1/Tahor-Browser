@@ -182,11 +182,6 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
   tap $spot
   sleep 3
 }
-# The menu with a page open is longer than the screen.
-menu_to_end() {
-  adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 35 / 100)) 500
-  sleep 2
-}
 adb shell am start -W -a android.intent.action.VIEW \
   -d "https://github.com/holydunamis1/Tahor-Browser/archive/refs/heads/main.zip" \
   -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
@@ -197,7 +192,6 @@ snap 13-download-progress
 tap_label "Hide" || true
 tap $((W * 90 / 100)) $((H * 91 / 100))
 sleep 2
-menu_to_end
 tap_label "Downloads" || true
 snap 14-downloads
 tap_label "Delete" || true
@@ -207,10 +201,11 @@ sleep 1
 adb shell input keyevent 4 || true
 sleep 1
 # ---- History and bookmarks (B26): the lists, after the pages above.
+adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 4
 tap $((W * 90 / 100)) $((H * 91 / 100))
 sleep 2
 snap 16-menu-with-library
-menu_to_end
 tap_label "History" || true
 snap 17-history
 adb shell input keyevent 4 || true
@@ -220,11 +215,26 @@ sleep 2
 tap_label "Bookmark" || true
 tap $((W * 90 / 100)) $((H * 91 / 100))
 sleep 2
-menu_to_end
 tap_label "Bookmarks" || true
 snap 18-bookmarks
 adb shell input keyevent 4 || true
 sleep 1
+# A short screen, where the menu must scroll under a real swipe.
+adb shell wm size 720x1100 || true
+adb shell am force-stop "$pkg" || true
+adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 8
+tap $((720 * 90 / 100)) $((1100 * 88 / 100))
+sleep 2
+snap 19-short-menu
+adb shell input swipe 360 900 360 350 500 || true
+sleep 2
+snap 20-short-menu-swiped
+adb shell input keyevent 4 || true
+adb shell wm size reset || true
+adb shell am force-stop "$pkg" || true
+adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 8
 adb shell cmd uimode night yes || true
 sleep 3
 snap 07-phone-dark-mode
