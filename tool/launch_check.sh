@@ -230,9 +230,18 @@ sleep 12
 tap 630 890
 sleep 2
 snap 19-short-menu
-adb shell input swipe 360 900 360 350 500 || true
+# Does anything respond before a swipe? Back should close the menu.
+adb shell input keyevent 4 || true
 sleep 2
-snap 20-short-menu-swiped
+snap 20-short-after-back
+tap 630 890
+sleep 2
+adb shell input swipe 360 700 360 300 600 || true
+sleep 3
+snap 21-short-after-swipe
+adb shell input keyevent 4 || true
+sleep 3
+snap 22-short-after-swipe-back
 adb shell input keyevent 4 || true
 adb shell wm size reset || true
 adb shell am force-stop "$pkg" || true
