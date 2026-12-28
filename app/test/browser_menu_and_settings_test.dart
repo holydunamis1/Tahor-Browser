@@ -70,12 +70,14 @@ void main() {
       expect(find.text('Reload'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget);
       expect(find.text('THIS PAGE'), findsOneWidget);
-      expect(find.text('APP'), findsOneWidget);
+      // The app group is one row, drawn without a header.
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('APP'), findsNothing);
       expect(find.text('TABS'), findsNothing);
       expect(find.text('LIBRARY'), findsNothing);
       expect(
         tester.getTopLeft(find.text('THIS PAGE')).dy,
-        lessThan(tester.getTopLeft(find.text('APP')).dy),
+        lessThan(tester.getTopLeft(find.text('Settings')).dy),
       );
       expect(
         tester.getTopLeft(find.text('Reload')).dy,

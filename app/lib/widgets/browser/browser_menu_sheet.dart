@@ -19,6 +19,9 @@ enum MenuGroup {
   tabs,
   library,
   app,
+
+  /// Rarely used actions, below everything else.
+  more,
 }
 
 /// One item of the browser menu. Items that do not apply are simply left
@@ -71,11 +74,13 @@ class BrowserMenuSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final List<MenuAction> quick = _in(MenuGroup.quick);
-    final Map<MenuGroup, String> titles = <MenuGroup, String>{
+    // The app group has no header: it is one row, and the menu has to fit.
+    final Map<MenuGroup, String?> titles = <MenuGroup, String?>{
       MenuGroup.page: l10n.menuGroupThisPage,
       MenuGroup.tabs: l10n.menuGroupTabs,
       MenuGroup.library: l10n.menuGroupLibrary,
-      MenuGroup.app: l10n.menuGroupApp,
+      MenuGroup.app: null,
+      MenuGroup.more: l10n.menuGroupMore,
     };
     return SingleChildScrollView(
       child: Column(
@@ -102,9 +107,12 @@ class BrowserMenuSheet extends StatelessWidget {
                 ],
               ),
             ),
-          for (final MapEntry<MenuGroup, String> group in titles.entries)
+          for (final MapEntry<MenuGroup, String?> group in titles.entries)
             if (_in(group.key).isNotEmpty) ...<Widget>[
-              SectionHeader(group.value),
+              if (group.value case final String title)
+                SectionHeader(title)
+              else
+                const SizedBox(height: Spacing.s),
               for (final MenuAction a in _in(group.key))
                 PremiumRow(
                   key: ValueKey<String>('menu-${a.id}'),

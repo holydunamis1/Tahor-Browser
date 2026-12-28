@@ -117,6 +117,25 @@ void main() {
     }
   });
 
+  testWidgets('a page that was visited is in History', (
+    WidgetTester tester,
+  ) async {
+    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    try {
+      await load(app.deps.tabs, '/a', tester);
+      // History is on unless the person turns it off.
+      await pumpUntil(
+        tester,
+        () => app.deps.history.value.any(
+          (e) => e.url == server.uri('/a').toString() && e.title == 'Page A',
+        ),
+        what: 'Page A to be recorded',
+      );
+    } finally {
+      await app.shutDown(tester);
+    }
+  });
+
   testWidgets('the history list jumps to an earlier page', (
     WidgetTester tester,
   ) async {

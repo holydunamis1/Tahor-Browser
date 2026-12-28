@@ -7,6 +7,8 @@ import 'contracts/permissions.dart';
 import 'contracts/share.dart';
 import 'error/global_error_handler.dart';
 import 'blocklist/blocklist_service.dart';
+import 'providers/bookmarks_provider.dart';
+import 'providers/history_provider.dart';
 import 'providers/adblock_provider.dart';
 import 'providers/feature_flags_provider.dart';
 import 'providers/feedback_provider.dart';
@@ -55,6 +57,8 @@ class AppDependencies {
     required this.engineHost,
     required this.engine,
     required this.find,
+    required this.history,
+    required this.bookmarks,
     required this.downloads,
     required this.downloadService,
     required this.incomingLinks,
@@ -92,6 +96,9 @@ class AppDependencies {
   /// Find in page.
   final FindProvider find;
 
+  final HistoryProvider history;
+  final BookmarksProvider bookmarks;
+
   /// The downloads, listed and stored.
   final DownloadsProvider downloads;
 
@@ -111,6 +118,8 @@ class AppDependencies {
   void dispose() {
     find.dispose();
     downloadService.dispose();
+    history.dispose();
+    bookmarks.dispose();
     downloads.dispose();
     incomingLinks.dispose();
     sessionRestore.dispose();

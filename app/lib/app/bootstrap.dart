@@ -4,6 +4,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../core/services/history_service.dart';
+import '../core/services/bookmark_service.dart';
+import '../core/providers/history_provider.dart';
+import '../core/providers/bookmarks_provider.dart';
 import '../core/app_scope.dart';
 import '../core/blocklist/blocklist_service.dart';
 import '../core/blocklist/blocklist_verifier.dart';
@@ -176,6 +180,23 @@ Future<AppDependencies> bootstrap({
     ensureNotifications: services.permissions.requestNotifications,
   )..start();
   engineHost.attachDownloads(downloadService, downloads);
+  final HistoryService historyService = HistoryService(
+    services.localDatabase,
+    guard,
+    enabled: () => settings.value.historyEnabled,
+  );
+  await historyService.load();
+  final HistoryProvider history = HistoryProvider(historyService);
+  tabs.onVisit = (Uri url, String? title, {required bool private}) =>
+      unawaited(history.record(url, title: title, private: private));
+  tabs.onVisitTitle = (Uri url, String title) =>
+      unawaited(history.retitle(url, title));
+  final BookmarkService bookmarkService = BookmarkService(
+    services.localDatabase,
+    guard,
+  );
+  await bookmarkService.load();
+  final BookmarksProvider bookmarks = BookmarksProvider(bookmarkService);
   final FindProvider find = FindProvider(engine: services.engine, tabs: tabs);
   final SessionRestoreService sessionRestore = SessionRestoreService(
     tabs: tabs,
@@ -219,6 +240,8 @@ Future<AppDependencies> bootstrap({
     engineHost: engineHost,
     engine: services.engine,
     find: find,
+    history: history,
+    bookmarks: bookmarks,
     downloads: downloads,
     downloadService: downloadService,
     incomingLinks: incomingLinks,

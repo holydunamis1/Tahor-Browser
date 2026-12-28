@@ -214,6 +214,11 @@ class TabsProvider extends ValueNotifier<TabsState> {
   /// session.
   final Set<String> _dismissedHosts = <String>{};
 
+  /// Told of each page that finished loading, and of a title that arrives
+  /// for it; set where history is kept.
+  void Function(Uri url, String? title, {required bool private})? onVisit;
+  void Function(Uri url, String title)? onVisitTitle;
+
   /// Told how a find-in-page search stands; set by the find provider.
   void Function(FindResult result)? onFindResult;
 
@@ -572,6 +577,9 @@ class TabsProvider extends ValueNotifier<TabsState> {
       _engine.buildTab(configFor(tab), handleEvent);
 
   /// Applies something that happened in a tab. Unknown tabs are ignored.
+  TabModel? _tabWith(String id) =>
+      value.tabs.where((TabModel t) => t.id == id).firstOrNull;
+
   void handleEvent(TabEvent event) {
     // The view exists, so it has used any saved state it was given.
     _pendingRestore.remove(event.tabId);
@@ -605,8 +613,20 @@ class TabsProvider extends ValueNotifier<TabsState> {
           tab: (TabModel t) => t.copyWith(url: url.toString()),
           runtime: (TabRuntime r) => r.copyWith(isLoading: false, progress: 1),
         );
+        final TabModel? done = _tabWith(event.tabId);
+        // A page that failed to load was not visited.
+        if (done != null && value.runtimeOf(event.tabId).error == null) {
+          onVisit?.call(url, done.title, private: done.isIncognito);
+        }
       case TitleChanged(:final String? title):
         _apply(event.tabId, tab: (TabModel t) => t.copyWith(title: title));
+        final TabModel? named = _tabWith(event.tabId);
+        final Uri? at = named == null || named.isIncognito
+            ? null
+            : Uri.tryParse(named.url);
+        if (at != null && title != null) {
+          onVisitTitle?.call(at, title);
+        }
       case FaviconChanged(:final String? faviconUrl):
         _apply(
           event.tabId,
