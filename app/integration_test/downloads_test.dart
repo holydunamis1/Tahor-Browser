@@ -513,4 +513,41 @@ void main() {
       await app.shutDown(tester);
     }
   });
+
+  testWidgets('a link that is a file does not become the tab or history', (
+    WidgetTester tester,
+  ) async {
+    final LiveApp app = await launch(tester);
+    try {
+      app.deps.engineHost.attachPresenter(DownloadPresenter());
+      await load(tester, app.deps.tabs, '/a');
+      // The file is only for someone who is signed in.
+      await CookieManager.instance().setCookie(
+        url: WebUri(server.uri('/files/secret.bin').toString()),
+        name: 'session',
+        value: 'ok',
+        path: '/',
+      );
+      await app.deps.history.clear();
+      app.deps.tabs.navigate(server.uri('/files/secret.bin').toString());
+      await pumpUntil(
+        tester,
+        () => app.deps.downloads.value.isNotEmpty,
+        what: 'the download to be offered',
+      );
+      // Late page reports would arrive in this time.
+      await pumpFor(tester, const Duration(seconds: 3));
+      expect(app.deps.tabs.activeTab.url, server.uri('/a').toString());
+      expect(
+        app.deps.history.value.where((e) => e.url.contains('secret.bin')),
+        isEmpty,
+      );
+      await app.deps.downloadService.delete(
+        app.deps.downloads.value.first.id,
+        deleteFile: true,
+      );
+    } finally {
+      await app.shutDown(tester);
+    }
+  });
 }

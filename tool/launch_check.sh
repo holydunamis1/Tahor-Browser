@@ -224,7 +224,10 @@ adb shell wm size 720x1100 || true
 adb shell am force-stop "$pkg" || true
 adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
 sleep 8
-tap $((720 * 90 / 100)) $((1100 * 88 / 100))
+# A page, so that the menu has its full length.
+adb shell am start -W -a android.intent.action.VIEW -d "https://en.wikipedia.org/wiki/Kano" -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 12
+tap 630 890
 sleep 2
 snap 19-short-menu
 adb shell input swipe 360 900 360 350 500 || true

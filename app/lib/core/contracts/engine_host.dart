@@ -85,9 +85,14 @@ class DownloadOffer {
     this.mimeType,
     this.contentLength,
     this.suggestedFilename,
+    this.navigation = true,
   });
 
   final Uri url;
+
+  /// Whether the web view was going there. False when the person picked a
+  /// file that a page shows, as with Save image.
+  final bool navigation;
 
   /// The web view's user agent; not every platform says.
   final String? userAgent;

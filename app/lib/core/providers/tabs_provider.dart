@@ -219,6 +219,45 @@ class TabsProvider extends ValueNotifier<TabsState> {
   void Function(Uri url, String? title, {required bool private})? onVisit;
   void Function(Uri url, String title)? onVisitTitle;
 
+  /// Told of an address that turned out to be a file, not a page.
+  void Function(Uri url)? onNotAPage;
+
+  /// The page each tab last finished, and the one before it.
+  final Map<String, (String, String?)> _lastPages =
+      <String, (String, String?)>{};
+  final Map<String, (String, String?)> _earlierPages =
+      <String, (String, String?)>{};
+
+  /// Addresses a navigation turned into a download. A web view reports them
+  /// as pages, before or after it says they are files.
+  final Set<String> _files = <String>{};
+
+  /// A navigation in [id] to [url] became a download: the tab goes back to the
+  /// page it shows, or to blank when there is none. Returns that page's
+  /// address.
+  Uri? downloadStarted(String id, Uri url) {
+    final String file = url.toString();
+    _files.add(file);
+    if (_lastPages[id]?.$1 == file) {
+      final (String, String?)? earlier = _earlierPages[id];
+      if (earlier == null) {
+        _lastPages.remove(id);
+      } else {
+        _lastPages[id] = earlier;
+      }
+    }
+    onNotAPage?.call(url);
+    final (String, String?)? page = _lastPages[id];
+    if (_tabWith(id)?.url == file) {
+      _apply(
+        id,
+        tab: (TabModel t) => t.copyWith(url: page?.$1 ?? '', title: page?.$2),
+        runtime: (TabRuntime r) => r.copyWith(isLoading: false, progress: 1),
+      );
+    }
+    return page == null ? null : Uri.tryParse(page.$1);
+  }
+
   /// Told how a find-in-page search stands; set by the find provider.
   void Function(FindResult result)? onFindResult;
 
@@ -586,6 +625,8 @@ class TabsProvider extends ValueNotifier<TabsState> {
     _pendingWindows.remove(event.tabId);
     switch (event) {
       case PageStarted(:final Uri url):
+        // Going there again is a new navigation.
+        _files.remove(url.toString());
         _apply(
           event.tabId,
           tab: (TabModel t) => t.copyWith(url: url.toString()),
@@ -608,6 +649,14 @@ class TabsProvider extends ValueNotifier<TabsState> {
       case PageFinished(:final Uri url):
         // The secure version loaded: forget that it was an upgrade.
         _takePendingUpgrade?.call(event.tabId);
+        if (_files.contains(url.toString())) {
+          _apply(
+            event.tabId,
+            runtime: (TabRuntime r) =>
+                r.copyWith(isLoading: false, progress: 1),
+          );
+          return;
+        }
         _apply(
           event.tabId,
           tab: (TabModel t) => t.copyWith(url: url.toString()),
@@ -616,6 +665,11 @@ class TabsProvider extends ValueNotifier<TabsState> {
         final TabModel? done = _tabWith(event.tabId);
         // A page that failed to load was not visited.
         if (done != null && value.runtimeOf(event.tabId).error == null) {
+          final (String, String?)? last = _lastPages[event.tabId];
+          if (last != null && last.$1 != done.url) {
+            _earlierPages[event.tabId] = last;
+          }
+          _lastPages[event.tabId] = (done.url, done.title);
           onVisit?.call(url, done.title, private: done.isIncognito);
         }
       case TitleChanged(:final String? title):
@@ -639,7 +693,7 @@ class TabsProvider extends ValueNotifier<TabsState> {
       ):
         _apply(
           event.tabId,
-          tab: url == null
+          tab: url == null || _files.contains(url.toString())
               ? null
               : (TabModel t) => t.copyWith(url: url.toString()),
           runtime: (TabRuntime r) =>

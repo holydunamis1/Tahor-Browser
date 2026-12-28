@@ -189,6 +189,7 @@ Future<AppDependencies> bootstrap({
   final HistoryProvider history = HistoryProvider(historyService);
   tabs.onVisit = (Uri url, String? title, {required bool private}) =>
       unawaited(history.record(url, title: title, private: private));
+  tabs.onNotAPage = (Uri url) => unawaited(history.forget(url));
   tabs.onVisitTitle = (Uri url, String title) =>
       unawaited(history.retitle(url, title));
   final BookmarkService bookmarkService = BookmarkService(

@@ -35,6 +35,13 @@ class HistoryProvider extends ValueNotifier<List<HistoryEntry>> {
     }
   }
 
+  /// Takes back a visit just recorded for an address that was a file.
+  Future<void> forget(Uri url) async {
+    if (await _service.forgetLatest(url)) {
+      _publish();
+    }
+  }
+
   List<HistoryEntry> search(String query) => _service.search(query);
 
   Future<void> delete(String id) async {
