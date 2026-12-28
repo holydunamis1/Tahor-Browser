@@ -155,6 +155,14 @@ class EngineHostService implements EngineHost {
         referer = Uri.tryParse(tab.url);
       }
     }
+    if (offer.navigation &&
+        (offer.url.isScheme('http') || offer.url.isScheme('https'))) {
+      final Uri? page = _tabs.downloadStarted(tabId, offer.url);
+      // The file's own address is not the page that led to it.
+      if (referer == offer.url) {
+        referer = page;
+      }
+    }
     final int? length = offer.contentLength;
     _downloadTabs[offer.url.toString()] = tabId;
     try {

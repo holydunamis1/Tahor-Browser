@@ -101,6 +101,16 @@ class HistoryService {
     return true;
   }
 
+  /// Removes the newest entry when it is [url].
+  Future<bool> forgetLatest(Uri url) async {
+    final String address = url.replace(userInfo: '').toString();
+    if (_entries.isEmpty || _entries.first.url != address) {
+      return false;
+    }
+    await delete(_entries.first.id);
+    return true;
+  }
+
   List<HistoryEntry> search(String query) {
     final String q = query.trim().toLowerCase();
     if (q.isEmpty) {

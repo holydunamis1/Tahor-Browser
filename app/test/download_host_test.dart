@@ -131,6 +131,35 @@ void main() {
     },
   );
 
+  test(
+    'a link that is a file leaves the tab on its page, in either order',
+    () async {
+      final String id = tabs.value.activeTab.id;
+      final Uri page = Uri.parse('https://site.example/list');
+      final Uri file = Uri.parse('https://files.example/a.zip');
+      for (final bool finishedFirst in <bool>[true, false]) {
+        tabs
+          ..handleEvent(PageStarted(id, page))
+          ..handleEvent(PageFinished(id, page))
+          ..handleEvent(PageStarted(id, file));
+        if (finishedFirst) {
+          tabs.handleEvent(PageFinished(id, file));
+        }
+        tabs.downloadStarted(id, file);
+        tabs.handleEvent(PageFinished(id, file));
+        expect(tabs.value.activeTab.url, page.toString());
+      }
+    },
+  );
+
+  test('a file opened in a fresh tab leaves it blank', () {
+    final String id = tabs.value.activeTab.id;
+    final Uri file = Uri.parse('https://files.example/a.zip');
+    tabs.handleEvent(PageStarted(id, file));
+    expect(tabs.downloadStarted(id, file), isNull);
+    expect(tabs.value.activeTab.isBlank, isTrue);
+  });
+
   test('saying no starts nothing', () async {
     presenter.saveAnswer = false;
     await host.downloadRequested('t0', offer('https://files.example/a.zip'));

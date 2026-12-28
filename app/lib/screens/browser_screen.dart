@@ -208,7 +208,7 @@ class _BrowserScreenState extends State<BrowserScreen>
             unawaited(
               deps.engineHost.downloadRequested(
                 target.tabId,
-                DownloadOffer(url: uri),
+                DownloadOffer(url: uri, navigation: false),
               ),
             );
           }
