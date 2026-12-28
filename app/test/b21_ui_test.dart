@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show GestureSettings;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -168,6 +169,24 @@ void main() {
       await openPageMenu(tester, const Size(1080, 2340));
       expect(find.text('Downloads').hitTestable(), findsOneWidget);
       expect(find.text('Settings').hitTestable(), findsOneWidget);
+    });
+
+    appTest('the menu scrolls with the emulator\'s own screen and touch', (
+      WidgetTester tester,
+    ) async {
+      // 8 logical pixels of touch slop, as Android reports.
+      tester.view.gestureSettings = const GestureSettings(
+        physicalTouchSlop: 21,
+      );
+      await openPageMenu(tester, const Size(720, 1100));
+      final double before = tester.getTopLeft(find.text('Copy link')).dy;
+      await tester.timedDrag(
+        find.text('Site settings'),
+        const Offset(0, -200),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Copy link')).dy, lessThan(before));
     });
 
     appTest('on a short screen a finger swipe scrolls the menu', (
