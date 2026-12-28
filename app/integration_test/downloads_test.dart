@@ -523,7 +523,7 @@ void main() {
       await load(tester, app.deps.tabs, '/a');
       // The file is only for someone who is signed in.
       await CookieManager.instance().setCookie(
-        url: WebUri(url.toString()),
+        url: WebUri(server.uri('/files/secret.bin').toString()),
         name: 'session',
         value: 'ok',
         path: '/',
