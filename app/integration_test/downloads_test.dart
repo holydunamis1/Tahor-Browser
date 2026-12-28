@@ -521,6 +521,13 @@ void main() {
     try {
       app.deps.engineHost.attachPresenter(DownloadPresenter());
       await load(tester, app.deps.tabs, '/a');
+      // The file is only for someone who is signed in.
+      await CookieManager.instance().setCookie(
+        url: WebUri(url.toString()),
+        name: 'session',
+        value: 'ok',
+        path: '/',
+      );
       await app.deps.history.clear();
       app.deps.tabs.navigate(server.uri('/files/secret.bin').toString());
       await pumpUntil(
