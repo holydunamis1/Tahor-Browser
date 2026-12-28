@@ -230,25 +230,21 @@ sleep 12
 tap 630 890
 sleep 2
 snap 19-short-menu
-adb shell input swipe 360 900 360 350 500 || true
-sleep 2
-snap 20-short-menu-swiped
-adb shell input swipe 360 700 360 250 1800 || true
-sleep 2
-snap 21-short-menu-slow-swipe
+# Does anything respond before a swipe? Back should close the menu.
+adb logcat -c || true
 adb shell input keyevent 4 || true
-sleep 1
-# Control: does a swipe scroll an ordinary screen on this device?
+sleep 2
+snap 20-short-after-back
 tap 630 890
 sleep 2
-adb shell input swipe 360 900 360 200 500 || true
-sleep 1
-tap_label "Settings" || true
-snap 22-short-settings
-adb shell input swipe 360 900 360 350 500 || true
-sleep 2
-snap 23-short-settings-swiped
+adb shell input swipe 360 700 360 300 600 || true
+sleep 3
+snap 21-short-after-swipe
 adb shell input keyevent 4 || true
+sleep 3
+snap 22-short-after-swipe-back
+adb logcat -d 2>/dev/null | grep -aE "ANR in|not responding|E/flutter|FATAL|Skipped [0-9]+ frames" | head -15 | while read -r line; do echo "::warning title=SHORT-SCREEN::${line:0:300}"; done
+echo "::warning title=SHORT-SCREEN::focus $(adb shell dumpsys window 2>/dev/null | grep -a mCurrentFocus | head -1)"
 adb shell input keyevent 4 || true
 adb shell wm size reset || true
 adb shell am force-stop "$pkg" || true
