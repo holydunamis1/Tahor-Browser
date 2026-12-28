@@ -82,64 +82,51 @@ class BrowserMenuSheet extends StatelessWidget {
       MenuGroup.app: null,
       MenuGroup.more: l10n.menuGroupMore,
     };
-    return NotificationListener<Notification>(
-      onNotification: (Notification n) {
-        if (n is ScrollMetricsNotification) {
-          debugPrint(
-            'MENUDBG metrics viewport=${n.metrics.viewportDimension} '
-            'max=${n.metrics.maxScrollExtent} at=${n.metrics.pixels}',
-          );
-        } else if (n is ScrollNotification) {
-          debugPrint('MENUDBG ${n.runtimeType} at=${n.metrics.pixels}');
-        }
-        return false;
-      },
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (quick.isNotEmpty)
-              Padding(
-                padding: AppInsets.symmetric(
-                  horizontal: Spacing.m,
-                  vertical: Spacing.s,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    for (final MenuAction a in quick)
-                      Expanded(
-                        child: _QuickTile(
-                          action: a,
-                          onTap: a.onSelected == null
-                              ? null
-                              : () => _select(context, a),
-                        ),
-                      ),
-                  ],
-                ),
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (quick.isNotEmpty)
+            Padding(
+              padding: AppInsets.symmetric(
+                horizontal: Spacing.m,
+                vertical: Spacing.s,
               ),
-            for (final MapEntry<MenuGroup, String?> group in titles.entries)
-              if (_in(group.key).isNotEmpty) ...<Widget>[
-                if (group.value case final String title)
-                  SectionHeader(title)
-                else
-                  const SizedBox(height: Spacing.s),
-                for (final MenuAction a in _in(group.key))
-                  PremiumRow(
-                    key: ValueKey<String>('menu-${a.id}'),
-                    leading: a.glyph,
-                    title: a.label,
-                    trailing: a.trailing,
-                    showChevron: false,
-                    onTap: a.onSelected == null
-                        ? null
-                        : () => _select(context, a),
-                  ),
-              ],
-            const SizedBox(height: Spacing.s),
-          ],
-        ),
+              child: Row(
+                children: <Widget>[
+                  for (final MenuAction a in quick)
+                    Expanded(
+                      child: _QuickTile(
+                        action: a,
+                        onTap: a.onSelected == null
+                            ? null
+                            : () => _select(context, a),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          for (final MapEntry<MenuGroup, String?> group in titles.entries)
+            if (_in(group.key).isNotEmpty) ...<Widget>[
+              if (group.value case final String title)
+                SectionHeader(title)
+              else
+                const SizedBox(height: Spacing.s),
+              for (final MenuAction a in _in(group.key))
+                PremiumRow(
+                  key: ValueKey<String>('menu-${a.id}'),
+                  leading: a.glyph,
+                  title: a.label,
+                  trailing: a.trailing,
+                  showChevron: false,
+                  onTap: a.onSelected == null
+                      ? null
+                      : () => _select(context, a),
+                ),
+            ],
+          const SizedBox(height: Spacing.s),
+        ],
       ),
     );
   }

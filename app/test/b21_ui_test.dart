@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show GestureSettings;
+import 'dart:ui' show GestureSettings, PointerDeviceKind;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -185,6 +185,24 @@ void main() {
         const Offset(0, -200),
         const Duration(milliseconds: 500),
       );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Copy link')).dy, lessThan(before));
+    });
+
+    appTest('a swipe from a pointer of unknown kind scrolls the menu too', (
+      WidgetTester tester,
+    ) async {
+      await openPageMenu(tester, const Size(720, 1100));
+      final double before = tester.getTopLeft(find.text('Copy link')).dy;
+      final TestGesture swipe = await tester.startGesture(
+        tester.getCenter(find.text('Site settings')),
+        kind: PointerDeviceKind.unknown,
+      );
+      for (int i = 0; i < 20; i++) {
+        await swipe.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await swipe.up();
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(find.text('Copy link')).dy, lessThan(before));
     });

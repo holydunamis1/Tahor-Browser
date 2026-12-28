@@ -231,7 +231,6 @@ tap 630 890
 sleep 2
 snap 19-short-menu
 # Does anything respond before a swipe? Back should close the menu.
-adb logcat -c || true
 adb shell input keyevent 4 || true
 sleep 2
 snap 20-short-after-back
@@ -243,8 +242,6 @@ snap 21-short-after-swipe
 adb shell input keyevent 4 || true
 sleep 3
 snap 22-short-after-swipe-back
-adb logcat -d 2>/dev/null | grep -aE "MENUDBG|E/flutter|FATAL" | grep -av Skipped | head -9 | while read -r line; do echo "::warning title=SHORT-SCREEN::${line:0:300}"; done
-echo "::warning title=SHORT-SCREEN::focus $(adb shell dumpsys window 2>/dev/null | grep -a mCurrentFocus | head -1)"
 adb shell input keyevent 4 || true
 adb shell wm size reset || true
 adb shell am force-stop "$pkg" || true

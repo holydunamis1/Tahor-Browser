@@ -141,7 +141,6 @@ class _SheetDragHandlerState<T> extends State<_SheetDragHandler<T>> {
   static const double flingVelocity = 700;
 
   void _start(DragStartDetails details) {
-    debugPrint('MENUDBG sheet-drag start');
     final NavigatorState? navigator = widget.route.navigator;
     if (navigator == null ||
         widget.route.dragController == null ||
@@ -202,19 +201,6 @@ class _SheetDragHandlerState<T> extends State<_SheetDragHandler<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (PointerDownEvent e) => debugPrint(
-        'MENUDBG down ${e.position} kind=${e.kind.name} '
-        'slop=${MediaQuery.maybeGestureSettingsOf(context)?.touchSlop}',
-      ),
-      onPointerUp: (PointerUpEvent e) => debugPrint('MENUDBG up ${e.position}'),
-      onPointerCancel: (PointerCancelEvent e) =>
-          debugPrint('MENUDBG cancel ${e.position}'),
-      child: _detector(),
-    );
-  }
-
-  Widget _detector() {
     return GestureDetector(
       onVerticalDragStart: _start,
       onVerticalDragUpdate: _update,

@@ -32,5 +32,7 @@ class AppScrollBehavior extends ScrollBehavior {
     PointerDeviceKind.invertedStylus,
     PointerDeviceKind.trackpad,
     PointerDeviceKind.mouse,
+    // What some assistive tools and scripted input report.
+    PointerDeviceKind.unknown,
   };
 }
