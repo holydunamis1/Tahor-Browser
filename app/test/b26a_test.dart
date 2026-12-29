@@ -111,4 +111,28 @@ void main() {
     expect(find.byType(SuggestionList), findsNothing);
     expect(text(), 'new');
   });
+
+  appTest('tapping a suggestion opens it and closes the list', (
+    WidgetTester tester,
+  ) async {
+    final TestApp app = await TestApp.pump(tester);
+    await app.deps.history.record(
+      Uri.parse('https://news.example/today'),
+      title: 'Daily',
+    );
+    final Finder field = find.descendant(
+      of: find.byType(AddressBar),
+      matching: find.byType(EditableText),
+    );
+    await tester.tap(field);
+    await tester.pump();
+    await tester.enterText(field, 'dai');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daily'));
+    await tester.pumpAndSettle();
+    expect(app.deps.tabs.value.activeTab.url, 'https://news.example/today');
+    expect(find.byType(SuggestionList), findsNothing);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+  });
 }
