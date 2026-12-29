@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/app_scope.dart';
 import '../core/models/bookmark.dart';
 import '../core/services/suggestion_service.dart';
 import '../core/models/download_item.dart';
+import '../core/constants/design_tokens.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
 import '../core/contracts/browser_engine.dart';
@@ -18,6 +20,7 @@ import '../core/providers/tabs_provider.dart';
 import '../core/services/engine_host_service.dart';
 import '../core/theme/theme_builder.dart';
 import '../l10n/l10n_extensions.dart';
+import 'incognito_home.dart';
 import '../widgets/browser/address_bar.dart';
 import '../widgets/browser/back_forward_sheet.dart';
 import '../widgets/browser/bookmark_edit_sheet.dart';
@@ -211,6 +214,8 @@ class _BrowserScreenState extends State<BrowserScreen>
         imageUrl: target.image?.toString(),
         onOpen: (String url) => deps.tabs.navigate(url),
         onOpenInNewTab: (String url) => _openInNewTab(deps, url),
+        onOpenInPrivateTab: (String url) =>
+            deps.tabs.openTab(url: Uri.tryParse(url), isIncognito: true),
         onCopyLink: (String url) => unawaited(_copyLink(deps, url)),
         onShare: (String url) {
           final Uri? uri = Uri.tryParse(url);
@@ -349,7 +354,9 @@ class _BrowserScreenState extends State<BrowserScreen>
           group: MenuGroup.page,
           onSelected: () => unawaited(_copyLink(deps, tab.url)),
         ),
-      if (SiteSettingsProvider.hostOf(tab.url) case final String host)
+      // A site setting is stored, so private tabs do not offer them.
+      if (SiteSettingsProvider.hostOf(tab.url) case final String host
+          when !tab.isIncognito)
         MenuAction(
           id: 'site-settings',
           label: l10n.menuSiteSettings,
@@ -380,7 +387,9 @@ class _BrowserScreenState extends State<BrowserScreen>
           group: MenuGroup.more,
           onSelected: () => unawaited(deps.engine.printPage(tab.id)),
         ),
-      if (hasPage && SiteSettingsProvider.hostOf(tab.url) != null)
+      if (hasPage &&
+          !tab.isIncognito &&
+          SiteSettingsProvider.hostOf(tab.url) != null)
         _desktopSiteAction(deps, SiteSettingsProvider.hostOf(tab.url)!),
       MenuAction(
         id: 'new-tab',
@@ -388,6 +397,13 @@ class _BrowserScreenState extends State<BrowserScreen>
         glyph: AppIcons.add,
         group: MenuGroup.tabs,
         onSelected: deps.tabs.openTab,
+      ),
+      MenuAction(
+        id: 'new-private-tab',
+        label: l10n.menuNewPrivateTab,
+        glyph: AppIcons.lock,
+        group: MenuGroup.tabs,
+        onSelected: () => deps.tabs.openTab(isIncognito: true),
       ),
       if (deps.tabs.canReopenClosed)
         MenuAction(
@@ -463,7 +479,7 @@ class _BrowserScreenState extends State<BrowserScreen>
   /// The ad-blocking shield, only while a web page is showing.
   Widget? _shield(AppDependencies deps, TabModel tab) {
     final String? host = SiteSettingsProvider.hostOf(tab.url);
-    if (host == null) {
+    if (host == null || tab.isIncognito) {
       return null;
     }
     return ListenableBuilder(
@@ -545,6 +561,7 @@ class _BrowserScreenState extends State<BrowserScreen>
                     },
                   ),
                 ),
+                if (tab.isIncognito) const _PrivateStrip(),
                 PageProgressBar(
                   progress: runtime.progress,
                   isLoading: runtime.isLoading,
@@ -621,6 +638,27 @@ class _BrowserScreenState extends State<BrowserScreen>
   }
 }
 
+/// Says that the tab showing is private.
+class _PrivateStrip extends StatelessWidget {
+  const _PrivateStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: incognitoAccent,
+      child: Padding(
+        padding: AppInsets.symmetric(vertical: Spacing.xs),
+        child: Text(
+          context.l10n.privateTab,
+          textAlign: TextAlign.center,
+          style: AppTheme.of(context).text.caption
+              .copyWith(color: const Color(0xFFFFFFFF)),
+        ),
+      ),
+    );
+  }
+}
+
 class _PageArea extends StatelessWidget {
   const _PageArea({
     required this.state,
@@ -662,7 +700,14 @@ class _PageArea extends StatelessWidget {
               ),
             ),
         if (tab.isBlank && !deps.tabs.isWindowTab(tab.id))
-          Positioned.fill(child: NewTabPage()),
+          Positioned.fill(
+            child: tab.isIncognito
+                ? IncognitoHome(
+                    sharesCookies:
+                        defaultTargetPlatform == TargetPlatform.android,
+                  )
+                : NewTabPage(),
+          ),
         if (state.suggestionOf(tab.id) case final HttpsUnavailable s)
           Positioned.fill(
             child: HttpsInterstitial(

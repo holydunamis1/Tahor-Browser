@@ -16,6 +16,9 @@ class IosBrowserEngine extends InAppWebViewEngineBase {
   bool get applyContentRules => contentRulesProven;
 
   @override
+  Future<void> clearIncognitoData(Set<String> hosts) async {}
+
+  @override
   void configureSettings(InAppWebViewSettings settings, TabViewConfig config) {
     settings.allowsBackForwardNavigationGestures = true;
     settings.allowsPictureInPictureMediaPlayback = true;
@@ -23,6 +26,8 @@ class IosBrowserEngine extends InAppWebViewEngineBase {
     // The app shows its own menu for a held link or image.
     settings.disableLongPressContextMenuOnLinks = true;
     settings.allowsLinkPreview = false;
+    // A store of its own that is never written to disk.
+    settings.incognito = config.isIncognito;
   }
 
   /// WebKit's desktop content mode sets the user agent and the layout

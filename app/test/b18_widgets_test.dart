@@ -371,6 +371,7 @@ void main() {
         context: context,
         imageUrl: 'https://img.example.com/a.png',
         onOpen: (_) => seen.add('open'),
+        onOpenInPrivateTab: (_) => seen.add('private'),
         onOpenInNewTab: (_) => seen.add('tab'),
         onCopyLink: (_) => seen.add('copy'),
         onShare: (_) => seen.add('share'),

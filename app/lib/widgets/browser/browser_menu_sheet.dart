@@ -77,7 +77,8 @@ class BrowserMenuSheet extends StatelessWidget {
     // The app group has no header: it is one row, and the menu has to fit.
     final Map<MenuGroup, String?> titles = <MenuGroup, String?>{
       MenuGroup.page: l10n.menuGroupThisPage,
-      MenuGroup.tabs: l10n.menuGroupTabs,
+      // No header: it would push Settings off a phone screen.
+      MenuGroup.tabs: null,
       MenuGroup.library: l10n.menuGroupLibrary,
       MenuGroup.app: null,
       MenuGroup.more: l10n.menuGroupMore,

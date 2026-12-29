@@ -98,3 +98,6 @@ class AppPalette {
     scrim: Color(0x99000000),
   );
 }
+
+/// What marks a private tab.
+const Color incognitoAccent = Color(0xFF7B3FF2);

@@ -275,6 +275,9 @@ typedef TabEventSink = void Function(TabEvent event);
 /// state saving, content rules, dialogs, find, print, long-press and the
 /// back/forward list.
 abstract interface class BrowserEngine {
+  /// Erases what the sites in [hosts] stored, after private tabs have closed.
+  Future<void> clearIncognitoData(Set<String> hosts);
+
   /// Sets the policy asked before every navigation.
   void setNavigationPolicy(NavigationPolicy policy);
 
