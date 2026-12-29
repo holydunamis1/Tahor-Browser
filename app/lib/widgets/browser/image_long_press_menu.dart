@@ -16,6 +16,7 @@ Future<void> showLongPressMenu({
   String? imageUrl,
   required ValueChanged<String> onOpen,
   required ValueChanged<String> onOpenInNewTab,
+  required ValueChanged<String> onOpenInPrivateTab,
   required ValueChanged<String> onCopyLink,
   required ValueChanged<String> onShare,
   required ValueChanged<String> onSaveImage,
@@ -54,6 +55,12 @@ Future<void> showLongPressMenu({
             if (linkUrl != null) ...<Widget>[
               row(l10n.linkMenuOpen, AppIcons.link, onOpen, linkUrl),
               row(l10n.linkMenuNewTab, AppIcons.add, onOpenInNewTab, linkUrl),
+              row(
+                l10n.linkMenuPrivateTab,
+                AppIcons.lock,
+                onOpenInPrivateTab,
+                linkUrl,
+              ),
               row(l10n.linkMenuCopy, AppIcons.copy, onCopyLink, linkUrl),
               row(l10n.linkMenuShare, AppIcons.share, onShare, linkUrl),
             ],

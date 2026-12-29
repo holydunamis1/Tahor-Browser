@@ -77,6 +77,18 @@ class FakeKeyValueStore implements KeyValueStore {
 
 /// A [BrowserEngine] that records what it is asked to do.
 class FakeBrowserEngine implements BrowserEngine {
+  final List<Set<String>> cleared = <Set<String>>[];
+
+  @override
+  Future<void> clearIncognitoData(Set<String> hosts) async {
+    if (failClearing) {
+      throw const FormatException('cannot');
+    }
+    cleared.add(<String>{...hosts});
+  }
+
+  bool failClearing = false;
+
   final List<String> calls = <String>[];
   final List<TabViewConfig> builtConfigs = <TabViewConfig>[];
   NavigationPolicy? policy;

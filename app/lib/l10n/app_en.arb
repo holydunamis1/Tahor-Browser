@@ -173,10 +173,6 @@
   "@menuGroupThisPage": {
     "description": "Browser menu section title for actions on the current page."
   },
-  "menuGroupTabs": "Tabs",
-  "@menuGroupTabs": {
-    "description": "Browser menu section title for tab actions."
-  },
   "menuGroupLibrary": "Library",
   "@menuGroupLibrary": {
     "description": "Browser menu section title for bookmarks, history and downloads."
@@ -237,7 +233,7 @@
   "@tabsCloseAllTitle": {
     "description": "Title of the confirmation before closing every tab."
   },
-  "tabsCloseAllBody": "Every open tab will be closed.",
+  "tabsCloseAllBody": "Every tab in this list will be closed.",
   "@tabsCloseAllBody": {
     "description": "Body of the confirmation before closing every tab."
   },
@@ -1235,5 +1231,37 @@
   "bookmarkFolderName": "Folder name",
   "@bookmarkFolderName": {
     "description": "Field."
+  },
+  "privateTab": "Private tab",
+  "@privateTab": {
+    "description": "Marks a private tab."
+  },
+  "menuNewPrivateTab": "New private tab",
+  "@menuNewPrivateTab": {
+    "description": "Menu item and button."
+  },
+  "linkMenuPrivateTab": "Open in private tab",
+  "@linkMenuPrivateTab": {
+    "description": "Long press on a link."
+  },
+  "tabsNormal": "Normal",
+  "@tabsNormal": {
+    "description": "Tab switcher choice."
+  },
+  "tabsPrivate": "Private",
+  "@tabsPrivate": {
+    "description": "Tab switcher choice."
+  },
+  "privateNotSaved": "History and these tabs are not saved. Cookies and site data are erased when the last private tab closes.",
+  "@privateNotSaved": {
+    "description": "On a blank private tab."
+  },
+  "privateStillKept": "Downloads and bookmarks you make are kept. Websites and your network can still see what you do.",
+  "@privateStillKept": {
+    "description": "On a blank private tab."
+  },
+  "privateShared": "Private and normal tabs share cookies on this phone. A site you are signed in to will know you here, and closing private tabs signs you out of the sites you visited in them.",
+  "@privateShared": {
+    "description": "On a blank private tab, Android."
   }
 }

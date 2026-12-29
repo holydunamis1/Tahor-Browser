@@ -232,6 +232,20 @@ adb shell input keyevent 4 || true
 sleep 1
 adb shell input keyevent 4 || true
 sleep 1
+# ---- Private tabs (B27): the menu, the blank private tab and the switcher.
+adb shell am force-stop "$pkg" || true
+adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 8
+tap $((W * 90 / 100)) $((H * 91 / 100))
+sleep 2
+snap 25-menu-with-private
+tap_label "New private tab" || true
+snap 26-private-home
+tap $((W / 2)) $((H * 91 / 100))
+sleep 2
+snap 27-private-tabs
+adb shell input keyevent 4 || true
+sleep 1
 # A short screen, where the menu must scroll under a real swipe.
 adb shell wm size 720x1100 || true
 adb shell am force-stop "$pkg" || true

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../core/services/incognito_cleanup_service.dart';
+import '../core/providers/incognito_provider.dart';
 import '../core/services/history_service.dart';
 import '../core/services/bookmark_service.dart';
 import '../core/providers/suggestion_provider.dart';
@@ -200,6 +202,16 @@ Future<AppDependencies> bootstrap({
   await bookmarkService.load();
   final BookmarksProvider bookmarks = BookmarksProvider(bookmarkService);
   final FindProvider find = FindProvider(engine: services.engine, tabs: tabs);
+  // Before any web view exists: what private tabs left when the app was last
+  // closed is erased.
+  final IncognitoCleanupService incognitoCleanup = IncognitoCleanupService(
+    services.localDatabase,
+    guard,
+    services.engine,
+  );
+  await incognitoCleanup.load();
+  await incognitoCleanup.clean();
+  final IncognitoProvider incognito = IncognitoProvider(tabs, incognitoCleanup);
   final SessionRestoreService sessionRestore = SessionRestoreService(
     tabs: tabs,
     store: services.keyValueStore,
@@ -230,6 +242,7 @@ Future<AppDependencies> bootstrap({
     share: services.share,
     appInfo: services.appInfo,
     sessionRestore: sessionRestore,
+    incognito: incognito,
     tabLifecycle: lifecycle,
     persistenceGuard: guard,
     thumbnails: thumbnails,

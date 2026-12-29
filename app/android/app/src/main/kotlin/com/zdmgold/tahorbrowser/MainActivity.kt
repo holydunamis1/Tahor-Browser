@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
         }
         linkChannel = channel
         DefaultBrowserChannel(this).register(messenger)
+        PrivateDataChannel().register(messenger)
     }
 
     override fun onNewIntent(intent: Intent) {

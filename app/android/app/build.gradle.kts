@@ -52,3 +52,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Erasing a private tab's sites; the version the web view plugin uses.
+    implementation("androidx.webkit:webkit:1.14.0")
+}

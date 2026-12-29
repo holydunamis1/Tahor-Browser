@@ -12,6 +12,7 @@ import '../widgets/browser/tab_card.dart';
 import '../widgets/core/app_scaffold.dart';
 import '../widgets/core/icon_chip.dart';
 import '../widgets/core/premium_card.dart';
+import '../widgets/core/premium_chip.dart';
 import '../widgets/core/premium_dialog.dart';
 import '../widgets/core/primary_button.dart';
 import '../widgets/core/screen_nav_bar.dart';
@@ -19,9 +20,18 @@ import '../widgets/icons/semantic_icons.dart';
 
 /// Every open tab as a card in a grid. Tapping one shows it; New tab opens an
 /// empty one; Close all asks first; Reopen brings back the tab closed last.
-class TabsScreen extends StatelessWidget {
+class TabsScreen extends StatefulWidget {
   const TabsScreen({super.key});
 
+  @override
+  State<TabsScreen> createState() => _TabsScreenState();
+}
+
+class _TabsScreenState extends State<TabsScreen> {
+  /// Which kind is listed; at first that of the tab showing.
+  bool? _private;
+
+  /// Closes the tabs of the kind listed, and no others.
   Future<void> _closeAll(BuildContext context, AppDependencies deps) async {
     final l10n = context.l10n;
     final bool confirmed = await showConfirmDialog(
@@ -33,7 +43,12 @@ class TabsScreen extends StatelessWidget {
       destructive: true,
     );
     if (confirmed) {
-      deps.tabs.closeAllTabs();
+      final bool private = _private ?? false;
+      for (final TabModel tab in deps.tabs.value.tabs.toList()) {
+        if (tab.isIncognito == private) {
+          deps.tabs.closeTab(tab.id);
+        }
+      }
     }
   }
 
@@ -44,6 +59,16 @@ class TabsScreen extends StatelessWidget {
     return ValueListenableBuilder<TabsState>(
       valueListenable: deps.tabs,
       builder: (BuildContext context, TabsState state, Widget? _) {
+        final bool private = _private ??= state.activeTab.isIncognito;
+        final List<TabModel> shown = <TabModel>[
+          for (final TabModel t in state.tabs)
+            if (t.isIncognito == private) t,
+        ];
+        Widget kind(String label, bool value) => PremiumChip(
+          label: label,
+          selected: private == value,
+          onTap: () => setState(() => _private = value),
+        );
         return AppScaffold(
           top: ScreenNavBar(
             title: l10n.tabsTitle,
@@ -56,24 +81,41 @@ class TabsScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: GridView.builder(
-            padding: AppInsets.all(Spacing.m),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: Spacing.m,
-              crossAxisSpacing: Spacing.m,
-              childAspectRatio: 0.78,
-            ),
-            itemCount: state.tabs.length,
-            itemBuilder: (BuildContext context, int index) {
-              final TabModel tab = state.tabs[index];
-              return _TabCell(
-                key: ValueKey<String>('tab-${tab.id}'),
-                tab: tab,
-                isActive: index == state.activeIndex,
-                deps: deps,
-              );
-            },
+          body: Column(
+            children: <Widget>[
+              Padding(
+                padding: AppInsets.symmetric(horizontal: Spacing.m),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    kind(l10n.tabsNormal, false),
+                    const SizedBox(width: Spacing.s),
+                    kind(l10n.tabsPrivate, true),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: GridView.builder(
+                  padding: AppInsets.all(Spacing.m),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: Spacing.m,
+                    crossAxisSpacing: Spacing.m,
+                    childAspectRatio: 0.78,
+                  ),
+                  itemCount: shown.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final TabModel tab = shown[index];
+                    return _TabCell(
+                      key: ValueKey<String>('tab-${tab.id}'),
+                      tab: tab,
+                      isActive: tab.id == state.activeTab.id,
+                      deps: deps,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
           bottom: DecoratedBox(
             decoration: const BoxDecoration(),
@@ -97,10 +139,10 @@ class TabsScreen extends StatelessWidget {
                     const SizedBox(height: Spacing.s),
                   ],
                   PrimaryButton(
-                    label: l10n.tabsNew,
+                    label: private ? l10n.menuNewPrivateTab : l10n.tabsNew,
                     glyph: AppIcons.add,
                     onPressed: () {
-                      if (deps.tabs.openTab() != null) {
+                      if (deps.tabs.openTab(isIncognito: private) != null) {
                         Navigator.of(context).pop();
                       }
                     },

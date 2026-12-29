@@ -950,6 +950,8 @@ Modified: `browser_engine.dart` (`incognito` in the tab config, `clearIncognitoD
 
 Run: branch `batch/b27`, commit `b27: private tabs`.
 
+**As built:** see D-145.
+
 ### B28. Biometric lock
 
 - `app/lib/core/contracts/biometric.dart`. Contains: `isAvailable`, `authenticate(reason)` returning success, failed, canceled, unavailable or lockedOut.

@@ -137,16 +137,18 @@ List<SitePermissionKind> permissionKindsFor(
 }
 
 /// The plugin's answer to a resource request when [granted] kinds were
-/// allowed. Protected media (DRM playback) is always allowed. Android can grant some of the resources; iOS asks for camera and
+/// allowed. Protected media (DRM playback) is allowed except in private tabs. Android can grant some of the resources; iOS asks for camera and
 /// microphone together and cannot, so a partial answer is a refusal there.
 @visibleForTesting
 PermissionResponse permissionResponseFor(
   List<PermissionResourceType> requested,
-  Set<SitePermissionKind> granted,
-) {
+  Set<SitePermissionKind> granted, {
+  bool protectedMedia = true,
+}) {
   final List<PermissionResourceType> allowed = <PermissionResourceType>[];
   for (final PermissionResourceType resource in requested) {
-    if (resource == PermissionResourceType.PROTECTED_MEDIA_ID) {
+    if (resource == PermissionResourceType.PROTECTED_MEDIA_ID &&
+        protectedMedia) {
       allowed.add(resource);
     } else if (resource == PermissionResourceType.CAMERA &&
         granted.contains(SitePermissionKind.camera)) {
@@ -1255,7 +1257,11 @@ class _WebTabState extends State<_WebTab> {
                   request.origin.uriValue,
                   permissionKindsFor(request.resources),
                 );
-            return permissionResponseFor(request.resources, granted);
+            return permissionResponseFor(
+              request.resources,
+              granted,
+              protectedMedia: !widget.config.isIncognito,
+            );
           },
       onGeolocationPermissionsShowPrompt:
           (InAppWebViewController controller, String origin) async {
