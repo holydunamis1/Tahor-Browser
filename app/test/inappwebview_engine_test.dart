@@ -49,17 +49,27 @@ void main() {
       expect(s.userAgent, isNull);
     });
 
-    test('private browsing is never switched on through the plugin', () {
-      for (final InAppWebViewEngineBase engine in <InAppWebViewEngineBase>[
-        AndroidBrowserEngine(launcher: FakeLauncher()),
-        IosBrowserEngine(launcher: FakeLauncher()),
-      ]) {
-        final InAppWebViewSettings s = engine.settingsFor(
-          const TabViewConfig(tabId: 'p', isIncognito: true),
+    test(
+      'the plugin\'s private mode is used on iPhone and never on Android',
+      () {
+        const TabViewConfig private = TabViewConfig(
+          tabId: 'p',
+          isIncognito: true,
         );
-        expect(s.incognito, anyOf(isNull, isFalse));
-      }
-    });
+        // On Android it would wipe every tab's cookies.
+        final InAppWebViewSettings android = AndroidBrowserEngine(
+          launcher: FakeLauncher(),
+        ).settingsFor(private);
+        expect(android.incognito, anyOf(isNull, isFalse));
+        expect(android.cacheEnabled, isFalse);
+        expect(android.thirdPartyCookiesEnabled, isFalse);
+        // On iPhone it is a store of the tab's own, never written to disk.
+        final InAppWebViewSettings ios = IosBrowserEngine(
+          launcher: FakeLauncher(),
+        ).settingsFor(private);
+        expect(ios.incognito, isTrue);
+      },
+    );
 
     test('Safe Browsing and the fraudulent-site warning follow one switch', () {
       final InAppWebViewSettings on = AndroidBrowserEngine(

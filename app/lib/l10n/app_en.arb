@@ -1244,7 +1244,7 @@
   "@linkMenuPrivateTab": {
     "description": "Long press on a link."
   },
-  "tabsNormal": "Tabs",
+  "tabsNormal": "Normal",
   "@tabsNormal": {
     "description": "Tab switcher choice."
   },
