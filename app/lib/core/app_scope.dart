@@ -7,6 +7,7 @@ import 'contracts/permissions.dart';
 import 'contracts/share.dart';
 import 'error/global_error_handler.dart';
 import 'blocklist/blocklist_service.dart';
+import 'providers/suggestion_provider.dart';
 import 'providers/bookmarks_provider.dart';
 import 'providers/history_provider.dart';
 import 'providers/adblock_provider.dart';
@@ -57,6 +58,7 @@ class AppDependencies {
     required this.engineHost,
     required this.engine,
     required this.find,
+    required this.suggestions,
     required this.history,
     required this.bookmarks,
     required this.downloads,
@@ -95,6 +97,7 @@ class AppDependencies {
 
   /// Find in page.
   final FindProvider find;
+  final SuggestionProvider suggestions;
 
   final HistoryProvider history;
   final BookmarksProvider bookmarks;
@@ -117,6 +120,7 @@ class AppDependencies {
   /// Stops the background work. Called when the app goes away.
   void dispose() {
     find.dispose();
+    suggestions.dispose();
     downloadService.dispose();
     history.dispose();
     bookmarks.dispose();
