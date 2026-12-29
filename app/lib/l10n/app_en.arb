@@ -233,7 +233,7 @@
   "@tabsCloseAllTitle": {
     "description": "Title of the confirmation before closing every tab."
   },
-  "tabsCloseAllBody": "Every open tab will be closed.",
+  "tabsCloseAllBody": "Every tab in this list will be closed.",
   "@tabsCloseAllBody": {
     "description": "Body of the confirmation before closing every tab."
   },

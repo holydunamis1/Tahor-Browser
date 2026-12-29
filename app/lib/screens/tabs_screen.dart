@@ -31,6 +31,7 @@ class _TabsScreenState extends State<TabsScreen> {
   /// Which kind is listed; at first that of the tab showing.
   bool? _private;
 
+  /// Closes the tabs of the kind listed, and no others.
   Future<void> _closeAll(BuildContext context, AppDependencies deps) async {
     final l10n = context.l10n;
     final bool confirmed = await showConfirmDialog(
@@ -42,7 +43,12 @@ class _TabsScreenState extends State<TabsScreen> {
       destructive: true,
     );
     if (confirmed) {
-      deps.tabs.closeAllTabs();
+      final bool private = _private ?? false;
+      for (final TabModel tab in deps.tabs.value.tabs.toList()) {
+        if (tab.isIncognito == private) {
+          deps.tabs.closeTab(tab.id);
+        }
+      }
     }
   }
 

@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tahorbrowser/core/constants/route_names.dart';
 import 'package:tahorbrowser/core/contracts/browser_engine.dart';
 import 'package:tahorbrowser/core/providers/incognito_provider.dart';
 import 'package:tahorbrowser/core/providers/tabs_provider.dart';
 import 'package:tahorbrowser/core/services/incognito_cleanup_service.dart';
 import 'package:tahorbrowser/core/storage/persistence_guard.dart';
 import 'package:tahorbrowser/platform/common/inappwebview_engine_base.dart';
+import 'package:tahorbrowser/screens/browser_screen.dart';
 import 'package:tahorbrowser/screens/incognito_home.dart';
 import 'package:tahorbrowser/widgets/core/icon_chip.dart';
 
@@ -72,6 +76,27 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(app.engine.cleared.single, <String>{'a.example', 'b.example'});
+  });
+
+  appTest('the bin closes only the kind of tab listed', (
+    WidgetTester tester,
+  ) async {
+    final TestApp app = await TestApp.pump(tester);
+    final TabsProvider tabs = app.deps.tabs;
+    final String normal = tabs.value.activeTab.id;
+    tabs.openTab(isIncognito: true);
+    await tester.pumpAndSettle();
+    unawaited(
+      Navigator.of(tester.element(find.byType(BrowserScreen)))
+          .pushNamed<void>(RouteNames.tabs),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip('Close all tabs'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close all').last);
+    await tester.pumpAndSettle();
+    expect(tabs.value.tabs.map((t) => t.id), <String>[normal]);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   appTest('a private tab says what is kept and offers no site settings', (
