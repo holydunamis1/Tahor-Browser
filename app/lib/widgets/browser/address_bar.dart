@@ -21,6 +21,8 @@ class AddressBar extends StatefulWidget {
     required this.onSubmitted,
     this.focusNode,
     this.trailing,
+    this.onTyped,
+    this.complete,
   });
 
   /// The address of the page showing; empty for a blank tab.
@@ -34,6 +36,12 @@ class AddressBar extends StatefulWidget {
 
   /// Actions at the end, such as the shield.
   final Widget? trailing;
+
+  /// Told what the person has typed, without any completion.
+  final ValueChanged<String>? onTyped;
+
+  /// The typed text completed to something known, or null.
+  final String? Function(String typed)? complete;
 
   @override
   State<AddressBar> createState() => _AddressBarState();
@@ -81,7 +89,32 @@ class _AddressBarState extends State<AddressBar> {
   // This runs before the field's own focus listener (it was added first), so
   // the full address is in place when the field selects it.
   void _onFocus() {
+    _typed = _focus.hasFocus ? widget.url : '';
     _controller.text = _focus.hasFocus ? widget.url : _display(widget.url);
+  }
+
+  /// What the person typed last, to tell typing from deleting.
+  String _typed = '';
+
+  void _changed(String text) {
+    final bool grew = text.length > _typed.length && text.startsWith(_typed);
+    _typed = text;
+    widget.onTyped?.call(text);
+    // Only while adding at the end: deleting must be able to shorten.
+    if (!grew || _controller.selection.baseOffset != text.length) {
+      return;
+    }
+    final String? whole = widget.complete?.call(text);
+    if (whole != null) {
+      // The added part is selected, so typing on replaces it.
+      _controller.value = TextEditingValue(
+        text: whole,
+        selection: TextSelection(
+          baseOffset: text.length,
+          extentOffset: whole.length,
+        ),
+      );
+    }
   }
 
   void _submit(String text) {
@@ -106,6 +139,7 @@ class _AddressBarState extends State<AddressBar> {
       selectAllOnFocus: true,
       borderRadius: theme.radii.pill(IconSizes.minHitTarget),
       onSubmitted: _submit,
+      onChanged: _changed,
       contextMenuBuilder: (BuildContext context, EditableTextState state) =>
           appContextMenuBuilder(context, state, onPasteAndGo: _submit),
     );

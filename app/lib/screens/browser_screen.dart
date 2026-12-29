@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/app_scope.dart';
 import '../core/models/bookmark.dart';
+import '../core/services/suggestion_service.dart';
 import '../core/models/download_item.dart';
 import '../core/constants/route_names.dart';
 import '../core/constants/spacing.dart';
@@ -21,6 +22,7 @@ import '../widgets/browser/address_bar.dart';
 import '../widgets/browser/back_forward_sheet.dart';
 import '../widgets/browser/bookmark_edit_sheet.dart';
 import '../widgets/browser/browser_menu_sheet.dart';
+import '../widgets/browser/suggestion_list.dart';
 import '../widgets/browser/download_sheet.dart';
 import '../widgets/browser/browser_nav_bar.dart';
 import '../widgets/browser/find_bar.dart';
@@ -54,6 +56,12 @@ class _BrowserScreenState extends State<BrowserScreen>
   /// The address bar's focus, so the start page's search field can open it.
   final FocusNode _addressFocus = FocusNode(debugLabel: 'address-bar');
 
+  @override
+  void initState() {
+    super.initState();
+    _addressFocus.addListener(_onAddressFocus);
+  }
+
   AppDependencies? _deps;
 
   @override
@@ -68,6 +76,12 @@ class _BrowserScreenState extends State<BrowserScreen>
     }
   }
 
+  void _onAddressFocus() {
+    if (!_addressFocus.hasFocus) {
+      _deps?.suggestions.clear();
+    }
+  }
+
   @override
   void dispose() {
     final AppDependencies? deps = _deps;
@@ -75,7 +89,9 @@ class _BrowserScreenState extends State<BrowserScreen>
       deps.engineHost.detachPresenter(this);
       unawaited(deps.engineHost.releaseFullscreen());
     }
-    _addressFocus.dispose();
+    _addressFocus
+      ..removeListener(_onAddressFocus)
+      ..dispose();
     super.dispose();
   }
 
@@ -479,7 +495,12 @@ class _BrowserScreenState extends State<BrowserScreen>
   Widget build(BuildContext context) {
     final AppDependencies deps = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[deps.tabs, deps.find]),
+      listenable: Listenable.merge(<Listenable>[
+        deps.tabs,
+        deps.find,
+        deps.suggestions,
+        _addressFocus,
+      ]),
       builder: (BuildContext context, Widget? _) {
         final TabsState state = deps.tabs.value;
         final bool finding = deps.find.value.isOpen;
@@ -488,13 +509,16 @@ class _BrowserScreenState extends State<BrowserScreen>
         return PopScope(
           // With history, Back goes back in the page; at the start of the
           // history it leaves the app.
-          canPop: !runtime.canGoBack && !finding,
+          canPop: !runtime.canGoBack && !finding && !_addressFocus.hasFocus,
           onPopInvokedWithResult: (bool didPop, Object? result) {
             if (didPop) {
               return;
             }
-            // Back closes the find bar before it moves the page.
-            if (finding) {
+            // Back leaves the address bar, or closes the find bar, before it
+            // moves the page.
+            if (_addressFocus.hasFocus) {
+              _addressFocus.unfocus();
+            } else if (finding) {
               deps.find.close();
             } else {
               deps.tabs.goBack();
@@ -513,7 +537,10 @@ class _BrowserScreenState extends State<BrowserScreen>
                     focusNode: _addressFocus,
                     trailing: _shield(deps, tab),
                     url: tab.url,
+                    onTyped: deps.suggestions.query,
+                    complete: deps.suggestions.complete,
                     onSubmitted: (String text) {
+                      deps.suggestions.clear();
                       deps.tabs.navigate(text);
                     },
                   ),
@@ -534,11 +561,33 @@ class _BrowserScreenState extends State<BrowserScreen>
                   ),
               ],
             ),
-            body: _PageArea(
-              state: state,
-              tab: tab,
-              runtime: runtime,
-              deps: deps,
+            body: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: _PageArea(
+                    state: state,
+                    tab: tab,
+                    runtime: runtime,
+                    deps: deps,
+                  ),
+                ),
+                if (_addressFocus.hasFocus && deps.suggestions.value.isNotEmpty)
+                  Positioned.fill(
+                    child: SuggestionList(
+                      items: deps.suggestions.value,
+                      onPick: (Suggestion s) {
+                        _addressFocus.unfocus();
+                        deps.suggestions.clear();
+                        final String? open = s.tabId;
+                        if (open != null) {
+                          deps.tabs.selectTab(open);
+                        } else {
+                          deps.tabs.navigate(s.url);
+                        }
+                      },
+                    ),
+                  ),
+              ],
             ),
             bottomBehavior: finding
                 ? BottomChromeBehavior.stayAboveKeyboard

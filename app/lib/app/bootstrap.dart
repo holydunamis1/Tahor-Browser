@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../core/services/history_service.dart';
 import '../core/services/bookmark_service.dart';
+import '../core/providers/suggestion_provider.dart';
 import '../core/providers/history_provider.dart';
 import '../core/providers/bookmarks_provider.dart';
 import '../core/app_scope.dart';
@@ -241,6 +242,12 @@ Future<AppDependencies> bootstrap({
     engineHost: engineHost,
     engine: services.engine,
     find: find,
+    suggestions: SuggestionProvider(
+      bookmarks: bookmarks,
+      history: history,
+      tabs: tabs,
+      historyEnabled: () => settings.value.historyEnabled,
+    ),
     history: history,
     bookmarks: bookmarks,
     downloads: downloads,

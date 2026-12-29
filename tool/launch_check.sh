@@ -219,6 +219,19 @@ tap_label "Bookmarks" || true
 snap 18-bookmarks
 adb shell input keyevent 4 || true
 sleep 1
+# ---- Suggestions (B26a): type in the address bar of a freshly opened app.
+adb shell am force-stop "$pkg" || true
+adb shell am start -W -n "$pkg/.MainActivity" > /dev/null 2>&1 || true
+sleep 8
+tap $((W / 2)) $((H * 10 / 100))
+sleep 2
+adb shell input text "wik" || true
+sleep 3
+snap 24-suggestions
+adb shell input keyevent 4 || true
+sleep 1
+adb shell input keyevent 4 || true
+sleep 1
 # A short screen, where the menu must scroll under a real swipe.
 adb shell wm size 720x1100 || true
 adb shell am force-stop "$pkg" || true
