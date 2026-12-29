@@ -91,7 +91,7 @@ void main() {
           .pushNamed<void>(RouteNames.tabs),
     );
     await tester.pumpAndSettle();
-    await tester.tap(chip('Close all tabs'));
+    await tester.tap(chip('Close all'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close all').last);
     await tester.pumpAndSettle();
