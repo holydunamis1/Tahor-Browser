@@ -106,7 +106,7 @@ void main() {
     app.deps.tabs.openTab(isIncognito: true);
     await tester.pumpAndSettle();
     expect(find.byType(IncognitoHome), findsOneWidget);
-    expect(find.textContaining('share cookies'), findsOneWidget);
+    expect(find.textContaining('Sign-ins are shared'), findsOneWidget);
     app.deps.tabs.handleEvent(
       PageStarted(
         app.deps.tabs.value.activeTab.id,
