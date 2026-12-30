@@ -7,7 +7,7 @@ import '../l10n/l10n_extensions.dart';
 import '../widgets/core/icon_wrapper.dart';
 import '../widgets/icons/semantic_icons.dart';
 
-/// A blank private tab: what is and is not kept, in plain words.
+/// A blank private tab: what is and is not kept, briefly.
 class IncognitoHome extends StatelessWidget {
   const IncognitoHome({super.key, required this.sharesCookies});
 
@@ -47,7 +47,6 @@ class IncognitoHome extends StatelessWidget {
                 ),
               ),
               line(l10n.privateNotSaved),
-              line(l10n.privateStillKept),
               if (sharesCookies) line(l10n.privateShared),
             ],
           ),

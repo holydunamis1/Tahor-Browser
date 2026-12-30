@@ -188,6 +188,34 @@ void main() {
     }
   }
 
+  testWidgets('Open in private tab opens the held link privately', (
+    WidgetTester tester,
+  ) async {
+    final LiveApp app = await LiveApp.launch(tester, platform: platform);
+    try {
+      await load(app.deps.tabs, '/hold-link', tester);
+      final Finder row = find.text('Open in private tab');
+      // As below: a press on a busy emulator can be lost.
+      for (int attempt = 0; attempt < 3 && row.evaluate().isEmpty; attempt++) {
+        await tester.longPressAt(
+          tester.getCenter(find.byType(InAppWebView).first),
+        );
+        await pumpFor(tester, const Duration(seconds: 4));
+      }
+      await tester.tap(row);
+      await pumpUntil(
+        tester,
+        () =>
+            app.deps.tabs.activeTab.isIncognito &&
+            app.deps.tabs.activeTab.url == server.uri('/a').toString() &&
+            app.deps.tabs.activeTab.title == 'Page A',
+        what: 'the link in a private tab',
+      );
+    } finally {
+      await app.shutDown(tester);
+    }
+  });
+
   testWidgets('a held link reports its address', (WidgetTester tester) async {
     final LongPressTarget target = await hold(tester, '/hold-link');
     expect(target.link, server.uri('/a'));

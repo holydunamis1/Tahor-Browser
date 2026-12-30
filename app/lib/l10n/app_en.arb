@@ -1252,15 +1252,11 @@
   "@tabsPrivate": {
     "description": "Tab switcher choice."
   },
-  "privateNotSaved": "History and these tabs are not saved. Cookies and site data are erased when the last private tab closes.",
+  "privateNotSaved": "History isn't saved. Cookies are cleared when you close private tabs.",
   "@privateNotSaved": {
     "description": "On a blank private tab."
   },
-  "privateStillKept": "Downloads and bookmarks you make are kept. Websites and your network can still see what you do.",
-  "@privateStillKept": {
-    "description": "On a blank private tab."
-  },
-  "privateShared": "Private and normal tabs share cookies on this phone. A site you are signed in to will know you here, and closing private tabs signs you out of the sites you visited in them.",
+  "privateShared": "Sign-ins are shared with normal tabs.",
   "@privateShared": {
     "description": "On a blank private tab, Android."
   }
