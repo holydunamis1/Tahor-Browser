@@ -228,7 +228,10 @@ void main() {
           return item != null &&
               item.status == DownloadStatus.running &&
               item.resumable &&
-              app.deps.downloads.progressOf(started.id).value.receivedBytes > 0;
+              // A fifth of the file: a first attempt that failed early can
+              // leave a small figure showing while the retry has nothing.
+              app.deps.downloads.progressOf(started.id).value.receivedBytes >
+                  FixtureServer.bigSize ~/ 5;
         },
         what: () =>
             'the download to run and be resumable; it is '
